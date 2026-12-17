@@ -152,7 +152,7 @@ box-shadow:0 6px 18px rgba(201,79,120,.18);pointer-events:none}
 .guide-v.on,.guide-h.on{display:block}
 /* 衣服本身裁成单品形状平铺摆放 */
 .piece{position:absolute;width:36%;aspect-ratio:.8;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
-transform:rotate(var(--rot,0deg));filter:drop-shadow(0 8px 9px rgba(120,60,80,.22))}
+transform:rotate(var(--rot,0deg))}
 .preview-stage .piece{cursor:default;pointer-events:none}
 .garment{position:relative;width:100%;height:100%;overflow:hidden;background:#f6dbe4}
 .garment img{width:100%;height:100%;object-fit:cover;object-position:center 36%;display:block;pointer-events:none;
@@ -191,9 +191,11 @@ padding:3px 9px;border-radius:12px;white-space:normal;word-break:break-all}
 .kind-jewelry{aspect-ratio:1.4}
 .kind-jewelry .garment{clip-path:ellipse(48% 42% at 50% 50%)}
 .kind-generic .garment{clip-path:inset(0 round 20px)}
+/* 有照片时只显示衣服本身：无底色、无轮廓裁切、无半透明罩层 */
+.garment.has-img{background:transparent;overflow:visible;clip-path:none!important}
+.garment.has-img img{object-fit:contain;transform:none;filter:none}
+.garment.has-img:after{content:none}
 /* 选中虚线框 + 控制点 */
-.piece.sel::before{content:"";position:absolute;inset:-7px;border:2px dashed var(--pink);border-radius:15px;
-pointer-events:none;z-index:6;box-shadow:0 0 0 3px rgba(255,255,255,.55)}
 .handles{position:absolute;inset:-7px;pointer-events:none;z-index:8}
 .h-dot,.h-scale,.h-rot{position:absolute;display:flex;align-items:center;justify-content:center;background:#fff;
 border:2.5px solid var(--pink);color:var(--deep);font-weight:800;box-shadow:0 3px 9px rgba(201,79,120,.35)}
@@ -296,29 +298,31 @@ transition:.28s cubic-bezier(.32,.72,.24,1);max-width:88vw;text-align:center;box
 .note{background:#fff8ec;border:1.5px solid #f0dcb4;border-radius:17px;padding:12px 14px;font-size:13.5px;line-height:1.7;margin-top:12px}
 hr.sep{border:0;border-top:1.5px dashed var(--line);margin:16px 0}
 .searchbox{display:flex;gap:8px}.searchbox input{flex:1;min-width:0}
-/* ---- 启动页慢动画（约2.2秒） ---- */
+/* ---- 启动页慢动画（约4秒，与八音盒音效同表同步） ----
+   0.05s 波点逐个冒出 → 0.25s 衣橱弹出 → 1.40s 柜门打开 → 1.80s 裙子浮现
+   → 2.50s 裙摆轻摆 → 2.65s 蝴蝶结弹出 → 2.85s 标题 → 3.30s 副标题 → 4.30s 淡出 */
 #splash{cursor:pointer;transition:opacity .55s ease,visibility .55s}
 #splash .sp-dot{position:absolute;border-radius:50%;background:#fff;opacity:0;pointer-events:none;
-animation:spDotIn .7s cubic-bezier(.34,1.56,.64,1) forwards}
+animation:spDotIn .9s cubic-bezier(.34,1.56,.64,1) forwards}
 @keyframes spDotIn{0%{opacity:0;transform:scale(.2) translateY(14px)}60%{opacity:.95}100%{opacity:.9;transform:scale(1) translateY(0)}}
 #splash .sp-wardrobe{width:172px;height:172px;filter:drop-shadow(0 16px 28px rgba(160,50,90,.30));
-animation:spWardrobe 1s cubic-bezier(.34,1.4,.64,1) .15s both}
+animation:spWardrobe 1.35s cubic-bezier(.34,1.4,.64,1) .25s both}
 @keyframes spWardrobe{0%{opacity:0;transform:scale(.78) translateY(16px)}55%{opacity:1;transform:scale(1.04) translateY(-3px)}100%{opacity:1;transform:scale(1) translateY(0)}}
-#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL .85s cubic-bezier(.45,.05,.25,1) .75s both}
-#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR .85s cubic-bezier(.45,.05,.25,1) .75s both}
+#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL 1.15s cubic-bezier(.45,.05,.25,1) 1.4s both}
+#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR 1.15s cubic-bezier(.45,.05,.25,1) 1.4s both}
 @keyframes spDoorL{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(-2deg)}}
 @keyframes spDoorR{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(2deg)}}
-#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .6s ease .95s both,spSway 1.15s ease-in-out 1.25s 1}
+#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .85s ease 1.8s both,spSway 1.35s ease-in-out 2.5s 1}
 @keyframes spDressIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes spSway{0%,100%{transform:rotate(0)}25%{transform:rotate(-3.2deg)}55%{transform:rotate(2.6deg)}80%{transform:rotate(-1.2deg)}}
-#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .55s cubic-bezier(.34,1.8,.64,1) 1.3s both}
+#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .7s cubic-bezier(.34,1.8,.64,1) 2.65s both}
 @keyframes spBow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-#splash .splash-name{animation:spName .75s cubic-bezier(.22,1,.36,1) 1.15s both}
+#splash .splash-name{animation:spName .95s cubic-bezier(.22,1,.36,1) 2.85s both}
 @keyframes spName{from{opacity:0;transform:translateY(18px);letter-spacing:.42em}to{opacity:1;transform:none;letter-spacing:.22em}}
-#splash .splash-sub{animation:spFadeUp .7s ease 1.45s both}
+#splash .splash-sub{animation:spFadeUp .7s ease 3.3s both}
 #splash .splash-skip{margin-top:26px;font-size:13.5px;color:#b23a5e;background:rgba(255,255,255,.9);
 border-radius:999px;padding:10px 22px;font-weight:800;box-shadow:0 6px 18px rgba(160,50,90,.22);
-animation:spFadeUp .5s ease .3s both,spHintPulse 1.5s ease-in-out 1s infinite}
+animation:spFadeUp .7s ease .4s both,spHintPulse 1.8s ease-in-out 1.7s infinite}
 @keyframes spHintPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 #splash.replay *,#splash.replay{animation:none!important}
 @keyframes spFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -418,7 +422,6 @@ input[type=range]:active{transform:scaleY(1.25)}
 .piece{transition:transform .22s cubic-bezier(.34,1.56,.64,1)}
 .piece.dragging{transform:scale(1.06) rotate(calc(var(--rot,0deg) - 1.2deg));z-index:99!important;cursor:grabbing}
 .piece.gesturing{transition:none}
-.piece.dragging{filter:drop-shadow(0 16px 16px rgba(150,70,100,.40))}
 .piece.landed{animation:pieceLand .42s cubic-bezier(.34,1.8,.64,1)}
 @keyframes pieceLand{0%{transform:scale(1.06) rotate(calc(var(--rot,0deg) - 1.2deg))}55%{transform:scale(.97) rotate(calc(var(--rot,0deg) + .6deg))}100%{transform:scale(1) rotate(var(--rot,0deg))}}
 /* toast 弹出 */
@@ -451,15 +454,15 @@ input[type=range]:active{transform:scaleY(1.25)}
 </div>
 <div id="splash" aria-hidden="true" title="轻点跳过">
 <span class="sp-dot" style="left:8%;top:10%;width:26px;height:26px;animation-delay:.05s"></span>
-<span class="sp-dot" style="left:82%;top:8%;width:18px;height:18px;animation-delay:.18s"></span>
-<span class="sp-dot" style="left:16%;top:30%;width:14px;height:14px;animation-delay:.3s"></span>
-<span class="sp-dot" style="left:88%;top:34%;width:28px;height:28px;animation-delay:.42s"></span>
-<span class="sp-dot" style="left:6%;top:58%;width:20px;height:20px;animation-delay:.52s"></span>
-<span class="sp-dot" style="left:90%;top:64%;width:15px;height:15px;animation-delay:.62s"></span>
-<span class="sp-dot" style="left:20%;top:82%;width:24px;height:24px;animation-delay:.72s"></span>
-<span class="sp-dot" style="left:76%;top:86%;width:20px;height:20px;animation-delay:.82s"></span>
-<span class="sp-dot" style="left:46%;top:6%;width:13px;height:13px;animation-delay:.24s"></span>
-<span class="sp-dot" style="left:52%;top:92%;width:14px;height:14px;animation-delay:.9s"></span>
+<span class="sp-dot" style="left:82%;top:8%;width:18px;height:18px;animation-delay:.2s"></span>
+<span class="sp-dot" style="left:16%;top:30%;width:14px;height:14px;animation-delay:.35s"></span>
+<span class="sp-dot" style="left:88%;top:34%;width:28px;height:28px;animation-delay:.5s"></span>
+<span class="sp-dot" style="left:6%;top:58%;width:20px;height:20px;animation-delay:.65s"></span>
+<span class="sp-dot" style="left:90%;top:64%;width:15px;height:15px;animation-delay:.8s"></span>
+<span class="sp-dot" style="left:20%;top:82%;width:24px;height:24px;animation-delay:.95s"></span>
+<span class="sp-dot" style="left:76%;top:86%;width:20px;height:20px;animation-delay:1.1s"></span>
+<span class="sp-dot" style="left:46%;top:6%;width:13px;height:13px;animation-delay:.28s"></span>
+<span class="sp-dot" style="left:52%;top:92%;width:14px;height:14px;animation-delay:1.25s"></span>
 <svg class="sp-wardrobe" viewBox="0 0 200 200" aria-hidden="true">
 <rect x="14" y="52" width="40" height="104" rx="12" fill="#fff7ea" stroke="#b23a5e" stroke-width="7"/>
 <rect x="146" y="52" width="40" height="104" rx="12" fill="#fff7ea" stroke="#b23a5e" stroke-width="7"/>
@@ -552,13 +555,17 @@ function playSound(name){
  if(gap&&lastSndAt[name]&&now-lastSndAt[name]<gap)return;
  lastSndAt[name]=now;
  if(name==="opening"||name==="openingSync"){
-  /* 与开屏动画同步：波点→衣橱门→裙子→蝴蝶结→标题 */
-  bell(1568,0,.045,.75);bell(1760,.16,.045,.75);bell(2093,.32,.042,.8);bell(1760,.48,.042,.8);
-  tone(587,.66,.36,.048,"sine",880);bell(1318.5,.84,.058,.95);
-  bell(1568,.98,.06,.95);bell(1760,1.10,.055,.95);
-  bell(2093,1.30,.062,1);bell(2637,1.39,.03,.8);
-  bell(1046.5,1.48,.058,1.25);bell(1318.5,1.56,.055,1.25);bell(1568,1.64,.052,1.3);
-  tone(523.25,1.48,1.1,.026,"sine");
+  /* 与开屏动画同表同步（约4秒）：每步动画开始的同一时刻落一个音
+     0.05 波点 → 0.25 衣橱弹出 → 1.40 柜门打开 → 1.80 裙子浮现
+     → 2.50 裙摆轻摆 → 2.65 蝴蝶结 → 2.85 标题 → 3.30 副标题 */
+  bell(1568,.05,.045,.9);bell(1760,.35,.045,.9);bell(2093,.65,.042,.95);bell(1760,.95,.042,.95);
+  tone(587,1.4,.55,.048,"sine",880);bell(1318.5,1.4,.058,1.1);
+  bell(1568,1.8,.06,1.1);bell(1760,2.15,.055,1.1);
+  bell(2093,2.5,.06,1.15);
+  bell(2637,2.65,.045,1);
+  bell(1046.5,2.85,.058,1.4);bell(1318.5,3.0,.055,1.4);bell(1568,3.15,.052,1.45);
+  tone(523.25,2.85,1.3,.026,"sine");
+  bell(2093,3.3,.05,1.2);bell(2637,3.55,.032,1);
  }else if(name==="pop"){tone(430+Math.random()*70,0,.11,.10,"sine",820)}
  else if(name==="popHi"){tone(660,0,.10,.08,"sine",1180)}
  else if(name==="tab"){bell(1568,0,.068,.55);bell(2093,.07,.052,.6)}
@@ -603,12 +610,26 @@ function firstGesture(e){
  if(openingPlayed||!soundOn)return;
  openingPlayed=true;
  if(splashVisible()){
-  /* 首次轻点开屏：resume 后立即播音，动画同步重播一遍 */
+  /* 首次轻点开屏：等音频真正解锁（resume 完成）后，动画与音效同一瞬间重播，
+     不让动画先跑、音效慢半拍跟不上 */
   splashReplayAt=Date.now();
   suppressPopUntil=Date.now()+400;
-  restartSplashAnim();
-  playSound("openingSync");
   if(typeof extendSplash==="function")extendSplash();
+  var started=false;
+  var startOpening=function(){
+   if(started)return;started=true;
+   if(!splashVisible())return;
+   splashReplayAt=Date.now();
+   restartSplashAnim();
+   playSound("openingSync");
+   if(typeof extendSplash==="function")extendSplash();
+  };
+  var ctx=audioCtx;
+  if(ctx&&ctx.state!=="running"&&ctx.resume){
+   var pr=null;try{pr=ctx.resume()}catch(e){}
+   if(pr&&pr.then){pr.then(startOpening,startOpening);setTimeout(startOpening,450)}
+   else startOpening();
+  }else startOpening();
  }
  /* 开屏已结束才首次触摸：不补播整段开场，这次点击音立即响 */
 }
@@ -620,7 +641,8 @@ function tryAutoplayOpening(){
  var ctx=createAudio();if(!ctx)return;
  /* 浏览器允许自动播放就与动画同步响；不允许则等首次轻点重播，不硬等 */
  if(ctx.state==="running"&&splashVisible()){
-  openingPlayed=true;suppressPopUntil=Date.now()+400;playSound("openingSync");
+  openingPlayed=true;suppressPopUntil=Date.now()+400;
+  restartSplashAnim();playSound("openingSync");/* 动画与音效同帧起步 */
   var hint=document.querySelector("#splash .splash-skip");
   if(hint)hint.textContent="♪ 八音盒响起来啦 · 轻点进入";
  }
@@ -1085,7 +1107,7 @@ var CLIP_POINTS={
  jewelry:[[50,2],[86,14],[98,50],[86,86],[50,98],[14,86],[2,50],[14,14]],
  generic:[[4,0],[96,0],[100,4],[100,96],[96,100],[4,100],[0,96],[0,4]]
 };
-/* 一键排版槽位：上衣在上、下装在下、鞋在底、包在侧，只是起点，之后随便挪 */
+/* 旧排版名保留兼容已保存搭配；实际排版一律走下面的平铺网格 */
 var LAYOUTS={
  center:{
   hat:{x:40,y:1.5,w:20,z:10,rot:-3},scarf:{x:69,y:12,w:21,z:8,rot:5},jewelry:{x:9,y:15,w:17,z:8,rot:-5},
@@ -1123,26 +1145,25 @@ function pieceKind(it){
  return "generic";
 }
 function pieceHeightPct(it,p){return p.w*(430/610)/(KIND_AR[pieceKind(it)]||.8)}
+/* 自动搭配全部平铺成网格：每件占一格、互不重叠、不叠层，最后一行居中 */
 function layoutPlaces(items,style){
- var slots=LAYOUTS[style]||LAYOUTS.center,counts={};
- var places=items.map(function(it){
-   var k=pieceKind(it),same=counts[k]||0;counts[k]=same+1;
-   var b=slots[k]||slots.generic;
-   return {x:b.x+same*3.5,y:b.y+same*3,w:b.w,z:b.z+same,rot:(b.rot||0)+same*3};
+ var n=items.length;if(!n)return[];
+ var cols=n===1?1:(n<=4?2:(n<=12?3:4)),rows=Math.ceil(n/cols);
+ var padX=3,padY=2.5,gapX=3,gapY=3;
+ var cellW=(100-padX*2-gapX*(cols-1))/cols;
+ var cellH=(100-padY*2-gapY*(rows-1))/rows;
+ return items.map(function(it,i){
+   var row=Math.floor(i/cols),col=i%cols;
+   var inRow=Math.min(cols,n-row*cols),rowW=inRow*cellW+(inRow-1)*gapX;
+   var cellX=(100-rowW)/2+col*(cellW+gapX),cellY=padY+row*(cellH+gapY);
+   var ar=KIND_AR[pieceKind(it)]||.8;
+   var w=Math.min(cellW,cellH*ar/(430/610));
+   if(n===1)w=Math.min(w,60);
+   var h=w*(430/610)/ar;
+   return {x:cellX+(cellW-w)/2,y:cellY+(cellH-h)/2,w:w,z:i+1,rot:0};
  });
- /* 只有上衣/只有下装时整体往中间挪，不挤在上半截或下半截 */
- if(places.length){
-   var minY=Math.min.apply(null,places.map(function(p){return p.y}));
-   var maxB=Math.max.apply(null,places.map(function(p,i){return p.y+pieceHeightPct(items[i],p)}));
-   var shift=Math.max(-4,Math.min(16,(100-(maxB-minY))/2-minY));
-   if(Math.abs(shift)>1)places.forEach(function(p){p.y+=shift});
- }
- return places;
 }
-function defaultPlace(it,sameIdx){
- var b=LAYOUTS.center[pieceKind(it)]||LAYOUTS.center.generic,s=sameIdx||0;
- return {x:b.x+s*3.5,y:b.y+s*3,w:b.w,z:b.z+s,rot:(b.rot||0)+s*3};
-}
+function defaultPlace(it,sameIdx){return layoutPlaces([it],"center")[0]}
 function freshDraft(){return {id:"",name:"我的搭配",ids:[],keys:[],place:{},bg:"dot",layout:"center",sel:""}}
 function newKey(){return "p"+uid()}
 function draftItems(){return draft.ids.map(itemById).filter(Boolean)}
@@ -1155,6 +1176,7 @@ function addPiece(itemId){
  draft.ids.push(itemId);draft.keys.push(key);
  draft.place[key]=defaultPlace(it,same);
  draft.sel=key;
+ arrangeDraft("center");
 }
 function removePieceKey(key){
  var i=draft.keys.indexOf(key);if(i<0)return;
@@ -1180,8 +1202,8 @@ function arrangeDraft(style){
  var places=layoutPlaces(items,style);
  draft.keys.forEach(function(k,i){
    var old=draft.place[k];
-   if(old&&old.lock)return; /* 锁住的不动 */
    draft.place[k]=places[i];
+   if(old&&old.lock)draft.place[k].lock=1; /* 位置全部平铺，锁定状态保留 */
  });
 }
 var FABRIC={"粉色":"#f4b8cc","奶油白":"#f6ecd9","白色":"#fbfaf7","黑色":"#3a3438","灰色":"#9aa0a6","芥末黄":"#d9a93c","米色":"#e3d3b8","棕色":"#9a6b4f","红色":"#c93b4a","蓝色":"#7fa8c9","紫色":"#b79fd4","绿色":"#8fbc94","格纹":"#c9a7b8","波点":"#f2c4d4","条纹":"#d9c26a"};
@@ -1197,17 +1219,114 @@ function handlesHTML(){
  return '<span class="handles" aria-hidden="true"><span class="h-dot tl"></span><span class="h-dot tr"></span><span class="h-dot bl"></span>'
   +'<span class="h-scale" data-handle="scale">↘</span><span class="h-rot" data-handle="rotate">↻</span></span>';
 }
+/* 衣服照片去底：白底图从边缘泛洪去掉背景，已透明的图裁掉四周空白，
+   画布上只剩衣服本身，没有一圈透明/半透明底框 */
+var CUTOUT_DONE={},CUTOUT_PROMISE={};
+function cutoutSrc(src){
+ if(!src)return Promise.resolve(src);
+ if(CUTOUT_DONE[src])return Promise.resolve(CUTOUT_DONE[src]);
+ if(CUTOUT_PROMISE[src])return CUTOUT_PROMISE[src];
+ CUTOUT_PROMISE[src]=loadImg(src).then(function(im){
+   var out=src;
+   try{out=makeCutout(im)||src}catch(e){}
+   CUTOUT_DONE[src]=out;
+   return out;
+ });
+ return CUTOUT_PROMISE[src];
+}
+function makeCutout(im){
+ if(!im||!im.width)return null;
+ var max=760,scale=Math.min(1,max/Math.max(im.width,im.height));
+ var w=Math.max(1,Math.round(im.width*scale)),h=Math.max(1,Math.round(im.height*scale));
+ var c=document.createElement("canvas");c.width=w;c.height=h;
+ var ctx=c.getContext("2d",{willReadFrequently:true});
+ ctx.drawImage(im,0,0,w,h);
+ var imgData=ctx.getImageData(0,0,w,h),d=imgData.data,n=w*h,i;
+ var transparent=0;
+ for(i=3;i<d.length;i+=4)if(d[i]<16)transparent++;
+ if(transparent<n*0.02){
+   /* 不透明图：只处理近白背景，从四边泛洪，白色衣服本体不硬啃 */
+   var bgLike=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n),qh=0,qt=0;
+   for(i=0;i<n;i++){
+     var r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+     var mn=Math.min(r,g,b),mx=Math.max(r,g,b);
+     if(mn>246&&mx-mn<18)bgLike[i]=1;
+   }
+   function seed(px){if(bgLike[px]&&!seen[px]){seen[px]=1;queue[qt++]=px}}
+   var x,y;
+   for(x=0;x<w;x++){seed(x);seed((h-1)*w+x)}
+   for(y=0;y<h;y++){seed(y*w);seed(y*w+w-1)}
+   var removed=0;
+   while(qh<qt){
+     var px=queue[qh++];removed++;
+     var pxX=px%w,pxY=(px-pxX)/w;
+     if(pxX>0)seed(px-1);
+     if(pxX<w-1)seed(px+1);
+     if(pxY>0)seed(px-w);
+     if(pxY<h-1)seed(px+w);
+   }
+   if(removed<n*0.02||removed>n*0.92)return null; /* 不是白底图就不乱抠 */
+   for(i=0;i<n;i++)if(seen[i])d[i*4+3]=0;
+   /* 边缘两圈近白像素渐隐，去掉白边光晕，但不吃进衣服里 */
+   for(var pass=0;pass<2;pass++){
+     var edge=[];
+     for(y=0;y<h;y++)for(x=0;x<w;x++){
+       i=y*w+x;
+       if(seen[i]||d[i*4+3]===0)continue;
+       if((x>0&&seen[i-1])||(x<w-1&&seen[i+1])||(y>0&&seen[i-w])||(y<h-1&&seen[i+w])){
+         var r2=d[i*4],g2=d[i*4+1],b2=d[i*4+2];
+         var mn2=Math.min(r2,g2,b2),mx2=Math.max(r2,g2,b2);
+         if(mn2>230&&mx2-mn2<28)edge.push(i);
+       }
+     }
+     if(!edge.length)break;
+     edge.forEach(function(px){
+       var mn3=Math.min(d[px*4],d[px*4+1],d[px*4+2]);
+       d[px*4+3]=Math.min(d[px*4+3],Math.round(255*(252-mn3)/22));
+       seen[px]=1;
+     });
+   }
+ }
+ ctx.putImageData(imgData,0,0);
+ /* 裁掉四周透明空白，衣服贴满自己的格子 */
+ var minX=w,minY=h,maxX=-1,maxY=-1;
+ for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){
+   if(d[(yy*w+xx)*4+3]>8){
+     if(xx<minX)minX=xx;if(xx>maxX)maxX=xx;
+     if(yy<minY)minY=yy;if(yy>maxY)maxY=yy;
+   }
+ }
+ if(maxX<0)return null;
+ var pad=4;
+ minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);
+ maxX=Math.min(w-1,maxX+pad);maxY=Math.min(h-1,maxY+pad);
+ var tc=document.createElement("canvas");
+ tc.width=maxX-minX+1;tc.height=maxY-minY+1;
+ tc.getContext("2d").drawImage(c,minX,minY,tc.width,tc.height,0,0,tc.width,tc.height);
+ return tc.toDataURL("image/webp",0.92);
+}
+function applyCutouts(){
+ document.querySelectorAll(".piece img.piece-img").forEach(function(img){
+   var it=itemById(img.getAttribute("data-item"));
+   var src=it?it.img:"";
+   if(!src)return;
+   if(CUTOUT_DONE[src]){if(img.getAttribute("src")!==CUTOUT_DONE[src])img.src=CUTOUT_DONE[src];return}
+   cutoutSrc(src).then(function(url){
+     if(url&&img.isConnected)img.src=url;
+   });
+ });
+}
 function pieceHTML(it,p,interactive,key){
  var kind=pieceKind(it);
  var inner=it.img
-  ?'<img src="'+esc(it.img)+'" alt="'+esc(it.name)+'">'
+  ?'<img class="piece-img" data-item="'+esc(it.id)+'" src="'+esc(CUTOUT_DONE[it.img]||it.img)+'" alt="'+esc(it.name)+'">'
   :'<div class="noimg'+patternClass(it)+'" style="background-color:'+fabricColor(it)+'">'
    +(["top","outer","dress","skirt","bottom","socks"].indexOf(kind)>=0?'<span class="fabric-label">'+esc(it.name)+'</span>':"")+'</div>';
  var sel=interactive&&draft.sel===key;
  return '<div class="piece kind-'+kind+(sel?" sel":"")+'"'
   +(interactive?' data-piece="'+esc(key)+'"':"")
   +' style="left:'+p.x+'%;top:'+p.y+'%;width:'+p.w+'%;z-index:'+p.z+';--rot:'+(p.rot||0)+'deg">'
-  +'<div class="garment">'+inner+'</div>'
+  +'<div class="garment'+(it.img?" has-img":"")+'">'+inner+'</div>'
   +(interactive&&p.lock?'<span class="lock-badge">🔒 已锁定</span>':"")
   +(sel?handlesHTML():"")
   +'</div>';
@@ -1216,10 +1335,7 @@ function pieceHTML(it,p,interactive,key){
 function flatPreviewHTML(items,opts){
  if(!items.length)return "";
  opts=opts||{};
- var places;
- if(opts.place&&opts.keys&&opts.keys.length===items.length&&opts.keys.every(function(k){return opts.place[k]}))
-   places=opts.keys.map(function(k){return opts.place[k]});
- else places=layoutPlaces(items,"center");
+ var places=layoutPlaces(items,"center"); /* 全部平铺网格，不重叠 */
  var order=items.map(function(it,i){return i}).sort(function(a,b){return places[a].z-places[b].z});
  return '<div class="preview-stage bg-'+(opts.bg==="cream"?"cream":"dot")+'">'
   +order.map(function(i){return pieceHTML(items[i],places[i],false,"")}).join("")
@@ -1244,7 +1360,7 @@ function updateSelUI(){
 function canvasMain(){
  var items=draftItems();
  var selP=draft.sel?draft.place[draft.sel]:null,selIt=selItem();
- var h='<div class="card"><h2>🎨 自由拼搭画布</h2><div class="sub">衣服自己摆、自己看效果：点下面单品加进来，拖到任意位置；双指捏合或拖右下角圆点缩放，拖顶部圆点或滑杆旋转。拖动时粉色参考线会帮你对齐，松手轻轻回弹。先点一键排版打个底，再自己挪成想要的样子。</div>'
+ var h='<div class="card"><h2>🎨 自由拼搭画布</h2><div class="sub">衣服自己摆、自己看效果：点下面单品加进来，拖到任意位置；双指捏合或拖右下角圆点缩放，拖顶部圆点或滑杆旋转。拖动时粉色参考线会帮你对齐，松手轻轻回弹。加进来的衣服会自动全部平铺成网格、互不重叠；想自己摆就直接拖，拖到任意位置。</div>'
  +'<label class="f">这套叫什么</label><input type="text" id="draft-name" value="'+esc(draft.name)+'">'
  +'<div class="opt-row"><span class="lb">舞台背景</span>'
  +'<button class="chip'+(draft.bg==="dot"?" on":"")+'" data-act="stage-bg" data-v="dot">🩷 粉色波点</button>'
@@ -1258,9 +1374,7 @@ function canvasMain(){
  else h+='<span class="stage-tag">自由拼搭</span>';
  h+='</div>'
  +'<div class="opt-row"><span class="lb">一键排版</span>'
- +[["center","上下装居中"],["stagger","左右错落"],["mag","杂志拼贴"]].map(function(o){
-    return '<button class="chip'+(draft.layout===o[0]?" on":"")+'" data-act="layout" data-v="'+o[0]+'">'+o[1]+'</button>';
-  }).join("")+'</div>'
+ +'<button class="chip on" data-act="layout" data-v="center">全部平铺 · 不重叠</button></div>'
  +'<div class="sel-info" id="sel-info">'+(selIt?("已选中："+esc(selIt.name)+(selP&&selP.lock?"（已锁定，解锁后才能挪）":"，拖动它或用下面按钮调整")):"点画布上的一件衣服选中它，就能拖动、缩放、旋转")+'</div>'
  +'<div class="bar"><button class="btn small" data-act="piece-up">⬆️ 上一层</button>'
  +'<button class="btn small" data-act="piece-down">⬇️ 下一层</button>'
@@ -1492,6 +1606,7 @@ function render(anim){
    void app.offsetWidth;
    app.className="anim-"+anim;
  }else app.scrollTop=st;
+ applyCutouts();
 }
 var modalToken=0;
 function openModal(html){
@@ -1706,19 +1821,17 @@ async function exportOutfitImage(){
    var pts=CLIP_POINTS[kind]||CLIP_POINTS.generic;
    x.save();
    x.translate(cx,cy);x.rotate((p.rot||0)*Math.PI/180);
-   x.shadowColor="rgba(120,60,80,.30)";x.shadowBlur=16;x.shadowOffsetY=9;
+   if(it.img&&it.__im){
+     var im=it.__im,scale=Math.min(pw/im.width,ph/im.height);
+     var dw=im.width*scale,dh=im.height*scale;
+     x.drawImage(im,-dw/2,-dh/2,dw,dh);
+   }else{
    x.beginPath();
    pts.forEach(function(pt,idx){
      var X=-pw/2+pt[0]/100*pw,Y=-ph/2+pt[1]/100*ph;
      if(idx===0)x.moveTo(X,Y);else x.lineTo(X,Y);
    });
    x.closePath();x.clip();
-   x.shadowColor="transparent";x.shadowBlur=0;x.shadowOffsetY=0;
-   if(it.img&&it.__im){
-     var im=it.__im,scale=Math.max(pw/im.width,ph/im.height)*1.06;
-     var dw=im.width*scale,dh=im.height*scale;
-     x.drawImage(im,-dw/2,-ph/2+(ph-dh)*0.36,dw,dh);
-   }else{
      x.fillStyle=fabricColor(it);x.fillRect(-pw/2,-ph/2,pw,ph);
      if(/波点/.test((it.color||"")+(it.name||""))){
        x.fillStyle="rgba(70,45,60,.5)";
@@ -1734,11 +1847,6 @@ async function exportOutfitImage(){
        for(var py3=-ph/2+10;py3<ph/2;py3+=32)x.fillRect(-pw/2,py3,pw,12);
      }
    }
-   var sh=x.createLinearGradient(-pw/2,0,pw/2,0);
-   sh.addColorStop(0,"rgba(90,40,60,.16)");sh.addColorStop(.22,"rgba(90,40,60,0)");
-   sh.addColorStop(.44,"rgba(255,255,255,.18)");sh.addColorStop(.64,"rgba(255,255,255,0)");
-   sh.addColorStop(1,"rgba(90,40,60,.14)");
-   x.fillStyle=sh;x.fillRect(-pw/2,-ph/2,pw,ph);
    if(!it.img&&["top","outer","dress","skirt","bottom","socks"].indexOf(kind)>=0){
      x.font="bold 21px sans-serif";x.textAlign="center";
      var tw=Math.min(pw-16,x.measureText(it.name).width+28);
@@ -1750,7 +1858,7 @@ async function exportOutfitImage(){
    x.restore();
  }
  for(var k=0;k<pieces.length;k++){
-   if(pieces[k].it.img)pieces[k].it.__im=await loadImg(pieces[k].it.img);
+   if(pieces[k].it.img)pieces[k].it.__im=await loadImg((await cutoutSrc(pieces[k].it.img))||pieces[k].it.img);
  }
  pieces.forEach(function(pc){drawPiece(pc.it,pc.p)});
  pieces.forEach(function(pc){delete pc.it.__im});
@@ -1897,7 +2005,7 @@ document.addEventListener("click",function(e){
  else if(act==="layout"){
    syncDraftName();
    if(!draft.ids.length){toast("画布还是空的，先点选衣服");return}
-   arrangeDraft(el.getAttribute("data-v"));render();toast("排好啦，再自己挪一挪 🎨");
+   arrangeDraft("center");render();toast("全部平铺排好啦，一件不叠一件 🎨");
  }
  else if(act==="stage-bg"){
    syncDraftName();
@@ -1914,8 +2022,8 @@ document.addEventListener("click",function(e){
    if(cp&&ci>=0){
      var nk=newKey(),maxZ=Math.max.apply(null,draft.keys.map(function(k){return draft.place[k]?draft.place[k].z:0}));
      draft.ids.push(draft.ids[ci]);draft.keys.push(nk);
-     draft.place[nk]={x:Math.min(92,cp.x+4),y:Math.min(92,cp.y+3),w:cp.w,z:maxZ+1,rot:cp.rot||0};
-     draft.sel=nk;render();toast("复制好啦，拖到想要的位置 🎨");
+     draft.place[nk]={x:cp.x,y:cp.y,w:cp.w,z:maxZ+1,rot:0};
+     draft.sel=nk;arrangeDraft("center");render();toast("复制好啦，已全部平铺排开 🎨");
    }else toast("先点画布上的一件衣服选中它");
  }
  else if(act==="piece-lock"){
@@ -2493,7 +2601,7 @@ document.addEventListener("pointerdown",function(e){
    (function(n){setTimeout(function(){n.remove()},640)})(m);
  }
 },{passive:true});
-/* ---------- 启动页：约2.2秒慢动画，轻点跳过 ---------- */
+/* ---------- 启动页：约4秒慢动画（4.3秒淡出），轻点跳过 ---------- */
 render("fade");
 tryAutoplayOpening();
 var splashTimer,splashDone=false;
@@ -2504,7 +2612,7 @@ function finishSplash(){
 }
 function extendSplash(){/* 首次轻点重播动画+音效，给足一整遍时间 */
  clearTimeout(splashTimer);
- splashTimer=setTimeout(finishSplash,reducedMotion?400:2350);
+ splashTimer=setTimeout(finishSplash,reducedMotion?400:4300);
 }
 $("#splash").addEventListener("pointerdown",function(){
  /* 首次轻点是解锁声音并同步重播，不跳过；之后再轻点按下即进入，不等 click */
@@ -2514,7 +2622,7 @@ $("#splash").addEventListener("click",function(){
  if(splashReplayAt&&Date.now()-splashReplayAt<650)return;
  finishSplash();
 });
-splashTimer=setTimeout(finishSplash,reducedMotion?150:2200);
+splashTimer=setTimeout(finishSplash,reducedMotion?150:4300);
 
 </script>
 </body>
