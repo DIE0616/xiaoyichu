@@ -478,6 +478,14 @@ transition:.28s cubic-bezier(.32,.72,.24,1);max-width:88vw;text-align:center;box
 .note{background:#fff8ec;border:1.5px solid #f0dcb4;border-radius:17px;padding:12px 14px;font-size:13.5px;line-height:1.7;margin-top:12px}
 hr.sep{border:0;border-top:1.5px dashed var(--line);margin:16px 0}
 .searchbox{display:flex;gap:8px}.searchbox input{flex:1;min-width:0}
+.city-results{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.city-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:15px;padding:10px 13px;min-height:48px;font-size:14px;color:var(--ink)}
+.city-row:active{background:var(--soft)}
+.city-row .cr-name{font-weight:800;color:var(--deep)}
+.city-row .cr-sub{display:block;font-size:12px;color:var(--muted);margin-top:1px;font-weight:400}
+.city-row .cr-go{flex:none;font-size:12px;font-weight:800;color:var(--pink)}
+.weather-line{background:var(--soft);border:1.5px solid var(--line);border-radius:15px;padding:10px 13px;font-size:13.5px;line-height:1.65;margin-top:10px}
+.free-hint{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.55}
 /* ---- 启动页慢动画（约4秒，与梦幻竖琴滑音同表同步） ----
    0.05s 波点逐个冒出 → 0.25s 衣橱弹出 → 1.40s 柜门打开 → 1.80s 裙子浮现
    → 2.50s 裙摆轻摆 → 2.65s 蝴蝶结弹出 → 2.85s 标题 → 3.30s 副标题 → 4.30s 淡出 */
@@ -1104,17 +1112,338 @@ function tempHTML(items,manualTemp){
    改完点生成就按新温度重新搭配，不合温度的衣服直接不进套装。 */
 var CITY_SEASON_TEMP={"徐州":{"冬":1,"春":16,"夏":29,"秋":14},"釜山":{"冬":3,"春":15,"夏":27,"秋":16},"首尔":{"冬":-2,"春":14,"夏":28,"秋":13}};
 function seasonOfDate(d){var m=d.getMonth()+1;return (m===12||m<=2)?"冬":m<=5?"春":m<=8?"夏":"秋"}
+function builtinCity(name){
+ if(typeof BUILTIN_CITIES==="undefined")return null;
+ for(var i=0;i<BUILTIN_CITIES.length;i++)if(BUILTIN_CITIES[i].name===name)return BUILTIN_CITIES[i];
+ return null;
+}
 function defaultTempForDate(city,date){
  var d=date||new Date(),season=seasonOfDate(d);
- var table=CITY_SEASON_TEMP[city]||CITY_SEASON_TEMP["徐州"];
+ var table=CITY_SEASON_TEMP[city];
+ if(!table){
+  var bc=builtinCity(city);
+  if(bc)table={"冬":bc.temps[0],"春":bc.temps[1],"夏":bc.temps[2],"秋":bc.temps[3]};
+ }
+ if(!table)table=CITY_SEASON_TEMP["徐州"];
  return {city:city||"徐州",season:season,temp:table[season],date:d};
+}
+function weatherSourceText(){
+ var w=(typeof todayWeather!=="undefined"&&todayWeather)?todayWeather:{source:"季节默认"};
+ if(w.source==="live")return "Open-Meteo 实时";
+ if(w.source==="manual")return "手动填的温度";
+ if(w.source==="offline")return "内置城市季节温度（没联网）";
+ return "季节默认温度";
 }
 function tempDefaultNote(city){
  var info=defaultTempForDate(city),d=info.date;
  var dateText=d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日";
+ var w=(typeof todayWeather!=="undefined"&&todayWeather)?todayWeather:null;
+ var curTemp=(typeof todayTemp!=="undefined"&&todayTemp!=="")?todayTemp:info.temp;
+ if(w&&w.source==="live"){
+  var hl=(w.high!=null&&w.low!=null)?"，今日最高 <b>"+w.high+"℃</b>、最低 <b>"+w.low+"℃</b>":"";
+  return "🌡️ 已联网查到 <b>"+esc(info.city)+"</b> 现在约 <b>"+esc(curTemp)+"℃</b>"+hl+"（Open-Meteo 实时天气）。只生成这个温度能穿的套装，不合季节的不会混进来。想换城市就在下面搜任意城市，温度不对也可以手动改。";
+ }
+ if(w&&w.source==="manual"){
+  return "🌡️ 现在按 <b>"+esc(info.city)+" "+esc(curTemp)+"℃</b> 搭配（温度是你手动填的）。只生成这个温度能穿的套装，不合季节的不会混进来。联网时搜城市会自动查实时温度，没网也能搜内置城市。";
+ }
  var nearDec=d>=new Date(2026,11,17)&&d<new Date(2026,11,24)&&info.city==="徐州";
- if(nearDec)return "🌡️ 默认按<b>徐州冬天</b>搭配："+dateText+"约 <b>1℃</b>（12月17日最高3℃、最低-2℃，最近几天约-5~7℃）。只生成这个温度能穿的套装，春夏裙子、网纱上衣不会混进来。城市或温度不对就改下面两个框，再点「帮我搭」，按新温度重新生成。";
- return "🌡️ 默认按<b>"+esc(info.city)+info.season+"天</b>搭配："+dateText+"先按约 <b>"+info.temp+"℃</b> 算（本地版不联网查天气，这是季节默认温度）。只生成这个温度能穿的套装，不合季节的不会混进来。城市或温度不对就改框里的数字，再点生成，按新温度重新搭配。";
+ if(nearDec)return "🌡️ 默认按<b>徐州冬天</b>搭配："+dateText+"约 <b>1℃</b>（12月17日最高3℃、最低-2℃，最近几天约-5~7℃）。联网打开会自动更新成实时温度；城市不只三个，下面可以搜任意城市，温度也能手动改。只生成这个温度能穿的套装，春夏裙子、网纱上衣不会混进来。";
+ return "🌡️ 默认按<b>"+esc(info.city)+info.season+"天</b>搭配："+dateText+"先按约 <b>"+esc(curTemp)+"℃</b> 算（"+weatherSourceText()+"）。城市不只三个，下面可以搜任意城市：联网查实时温度，没网用内置城市列表，温度随时能手动改。只生成这个温度能穿的套装，不合季节的不会混进来。";
+}
+
+/* ---------- 城市搜索：不只徐州/釜山/首尔 ----------
+   联网：Open-Meteo geocoding 搜任意城市 + forecast 查当前温度/今日高低（免费免key）。
+   没网/查不到：内置中国主要城市+韩国城市列表搜索，用季节温度，温度可手动改。
+   徐州/釜山/首尔保留快捷按钮。选中城市后按该温度自动重新搭配。 */
+var BUILTIN_CITIES=[
+ ["徐州","江苏 · 中国",34.20,117.28,1,16,29,14,"xuzhou"],["南京","江苏 · 中国",32.06,118.80,3,17,30,16,"nanjing"],
+ ["苏州","江苏 · 中国",31.30,120.59,5,18,30,18,"suzhou"],["无锡","江苏 · 中国",31.49,120.31,5,18,30,18,"wuxi"],
+ ["扬州","江苏 · 中国",32.39,119.41,3,17,30,16,"yangzhou"],["连云港","江苏 · 中国",34.60,119.22,1,15,28,15,"lianyungang"],
+ ["北京","中国",39.90,116.40,-2,16,29,14,"beijing"],["上海","中国",31.23,121.47,6,18,30,19,"shanghai"],
+ ["天津","中国",39.13,117.20,-1,17,29,15,"tianjin"],["重庆","中国",29.56,106.55,9,20,33,20,"chongqing"],
+ ["广州","广东 · 中国",23.13,113.26,15,22,31,24,"guangzhou"],["深圳","广东 · 中国",22.54,114.06,17,23,30,25,"shenzhen"],
+ ["佛山","广东 · 中国",23.02,113.12,15,22,31,24,"foshan"],["东莞","广东 · 中国",23.02,113.75,16,23,31,25,"dongguan"],
+ ["珠海","广东 · 中国",22.27,113.58,16,22,30,24,"zhuhai"],["杭州","浙江 · 中国",30.27,120.15,6,18,31,18,"hangzhou"],
+ ["宁波","浙江 · 中国",29.87,121.55,7,18,30,19,"ningbo"],["温州","浙江 · 中国",27.99,120.70,10,19,30,21,"wenzhou"],
+ ["成都","四川 · 中国",30.57,104.07,8,19,29,19,"chengdu"],["武汉","湖北 · 中国",30.59,114.31,5,19,31,18,"wuhan"],
+ ["西安","陕西 · 中国",34.34,108.94,1,17,30,15,"xian"],["长沙","湖南 · 中国",28.23,112.94,7,19,32,19,"changsha"],
+ ["郑州","河南 · 中国",34.75,113.63,2,18,30,16,"zhengzhou"],["青岛","山东 · 中国",36.07,120.38,1,13,26,16,"qingdao"],
+ ["济南","山东 · 中国",36.65,117.12,1,18,30,16,"jinan"],["沈阳","辽宁 · 中国",41.81,123.43,-9,13,27,11,"shenyang"],
+ ["大连","辽宁 · 中国",38.91,121.61,-3,12,25,14,"dalian"],["哈尔滨","黑龙江 · 中国",45.80,126.53,-17,10,24,8,"haerbin"],
+ ["长春","吉林 · 中国",43.89,125.32,-13,12,26,10,"changchun"],["石家庄","河北 · 中国",38.04,114.51,0,18,30,15,"shijiazhuang"],
+ ["太原","山西 · 中国",37.87,112.55,-4,15,28,12,"taiyuan"],["合肥","安徽 · 中国",31.86,117.28,4,18,30,17,"hefei"],
+ ["福州","福建 · 中国",26.08,119.30,12,20,31,22,"fuzhou"],["厦门","福建 · 中国",24.48,118.09,15,21,30,23,"xiamen"],
+ ["南昌","江西 · 中国",28.68,115.86,7,19,31,19,"nanchang"],["昆明","云南 · 中国",25.04,102.71,9,17,22,16,"kunming"],
+ ["贵阳","贵州 · 中国",26.65,106.63,6,16,25,16,"guiyang"],["南宁","广西 · 中国",22.82,108.37,14,22,31,23,"nanning"],
+ ["海口","海南 · 中国",20.04,110.32,19,25,31,26,"haikou"],["三亚","海南 · 中国",18.25,109.51,22,27,31,27,"sanya"],
+ ["兰州","甘肃 · 中国",36.06,103.83,-4,15,27,12,"lanzhou"],["乌鲁木齐","新疆 · 中国",43.83,87.62,-11,14,28,10,"wulumuqi"],
+ ["呼和浩特","内蒙古 · 中国",40.84,111.75,-11,14,26,10,"huhehaote"],["银川","宁夏 · 中国",38.49,106.23,-6,16,28,12,"yinchuan"],
+ ["西宁","青海 · 中国",36.62,101.78,-7,10,21,8,"xining"],["拉萨","西藏 · 中国",29.65,91.10,-2,11,22,12,"lasa"],
+ ["首尔","韩国",37.57,126.98,-2,14,28,13,"seoul shouer"],["釜山","韩国",35.18,129.08,3,15,27,16,"busan fushan"],
+ ["仁川","韩国",37.46,126.71,-2,13,27,13,"incheon renchuan"],["大邱","韩国",35.87,128.60,1,16,30,15,"daegu daqiu"],
+ ["大田","韩国",36.35,127.38,-1,15,28,14,"daejeon datian"],["光州","韩国",35.16,126.85,1,16,29,15,"gwangju guangzhou kr"],
+ ["蔚山","韩国",35.54,129.31,3,15,27,16,"ulsan weishan"],["水原","韩国",37.26,127.03,-2,14,28,13,"suwon shuiyuan"],
+ ["城南","韩国",37.42,127.13,-2,14,28,13,"seongnam chengnan"],["高阳","韩国",37.66,126.83,-3,13,28,12,"goyang gaoyang"],
+ ["龙仁","韩国",37.24,127.18,-2,14,28,13,"yongin longren"],["济州","韩国",33.50,126.53,7,15,27,18,"jeju jizhou"],
+ ["江陵","韩国",37.75,128.88,0,14,26,14,"gangneung jiangling"],["庆州","韩国",35.86,129.22,1,15,28,15,"gyeongju qingzhou"],
+ ["全州","韩国",35.82,127.15,0,15,29,14,"jeonju quanzhou"]
+].map(function(a){return {name:a[0],region:a[1],lat:a[2],lon:a[3],temps:[a[4],a[5],a[6],a[7]],alias:a[8]||"",builtin:true}});
+var todayWeather={source:"season",high:null,low:null,at:""};
+var cityQuery="",cityResults=[],cityMsg="",cityBusy=false,cityTimer=null,cityToken=0;
+var todayOcc="日常出门",todayStyle="粉色 miu系",todayPlan=null;
+function citySeasonTemp(c){
+ var season=seasonOfDate(new Date());
+ var table=CITY_SEASON_TEMP[c.name];
+ if(table)return table[season];
+ var idx={"冬":0,"春":1,"夏":2,"秋":3}[season];
+ return c.temps?c.temps[idx]:defaultTempForDate().temp;
+}
+function builtinCitySearch(q){
+ q=String(q||"").trim().toLowerCase();if(!q)return [];
+ return BUILTIN_CITIES.filter(function(c){
+  return c.name.toLowerCase().indexOf(q)>=0||c.region.toLowerCase().indexOf(q)>=0||(c.alias&&c.alias.indexOf(q)>=0);
+ }).slice(0,8);
+}
+function fetchJsonTimeout(url,ms){
+ return new Promise(function(resolve,reject){
+  var done=false,timer=null,ctrl=null;
+  try{ctrl=(typeof AbortController!=="undefined")?new AbortController():null}catch(e){ctrl=null}
+  timer=setTimeout(function(){if(!done){done=true;try{if(ctrl)ctrl.abort()}catch(e){}reject(new Error("timeout"))}},ms||6500);
+  fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+   if(!r.ok)throw new Error("http "+r.status);
+   return r.json();
+  }).then(function(j){if(!done){done=true;clearTimeout(timer);resolve(j)}},
+          function(e){if(!done){done=true;clearTimeout(timer);reject(e)}});
+ });
+}
+function cityResultsHTML(){
+ if(!cityResults.length)return "";
+ return '<div class="city-results">'+cityResults.map(function(c,i){
+  return '<button type="button" class="city-row" data-act="city-pick" data-idx="'+i+'"><span><span class="cr-name">📍 '+esc(c.name)+'</span>'
+   +'<span class="cr-sub">'+esc(c.region||"")+(c.manual?" · 温度自己填":(c.builtin?" · 内置城市":" · 联网搜到"))+'</span></span>'
+   +'<span class="cr-go">选它 ›</span></button>';
+ }).join("")+'</div>';
+}
+function paintCityBox(){
+ var box=$("#city-results");if(box)box.innerHTML=cityResultsHTML();
+ var msg=$("#city-msg");if(msg)msg.textContent=cityMsg||"";
+}
+function weatherLineHTML(){
+ var hl=(todayWeather.high!=null&&todayWeather.low!=null)?" · 今日 "+todayWeather.low+"–"+todayWeather.high+"℃":"";
+ return "📍 <b>"+esc(todayCity)+"</b> · 现在按 <b>"+esc(todayTemp)+"℃</b> 搭配"+hl+"<br><span class=\"sub\">温度来源："+esc(weatherSourceText())+"。搜任意城市自动更新，温度框也能手动改，改完点「帮我搭」。</span>";
+}
+function paintWeather(){
+ var wl=$("#weather-line");if(wl)wl.innerHTML=weatherLineHTML();
+ var tn=$("#temp-note");if(tn)tn.innerHTML=tempDefaultNote(todayCity);
+ var ti=$("#today-temp");if(ti&&document.activeElement!==ti)ti.value=todayTemp;
+ var gb=$("#gen-today-btn");if(gb)gb.textContent="✨ 按 "+todayTemp+"℃ 帮我搭";
+ var hw=$("#home-weather");if(hw)hw.textContent="🌡️ "+todayCity+"约 "+todayTemp+"℃ · "+weatherSourceText();
+}
+function syncTodayInputs(){
+ var occ=$("#today-occ"),sty=$("#today-style"),tmp=$("#today-temp");
+ if(occ)todayOcc=occ.value.trim()||"日常出门";
+ if(sty)todayStyle=sty.value.trim();
+ if(tmp&&tmp.value!==""){
+  if(String(tmp.value)!==String(todayTemp))todayWeather={source:"manual",high:todayWeather.high,low:todayWeather.low,at:""};
+  todayTemp=tmp.value;
+ }
+}
+function searchCities(q){
+ q=String(q||"").trim();cityQuery=q;
+ if(!q){cityResults=[];cityMsg="";paintCityBox();return}
+ var builtin=builtinCitySearch(q);
+ cityResults=builtin;cityBusy=true;
+ cityMsg=builtin.length?"先给你内置城市，正在联网搜更多…":"正在联网搜「"+q+"」…";
+ paintCityBox();
+ var token=++cityToken;
+ if(typeof fetch==="undefined"||navigator.onLine===false){
+  cityBusy=false;
+  if(!builtin.length)cityResults=[{name:q,region:"没联网也没内置这个城市",manual:true}];
+  cityMsg="现在没联网，用内置城市列表"+(builtin.length?"":"；也可以选下面这个，温度自己填")+"。";
+  paintCityBox();return;
+ }
+ var url="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=8&language=zh&format=json";
+ fetchJsonTimeout(url,6500).then(function(j){
+  if(token!==cityToken)return;
+  cityBusy=false;
+  var online=((j&&j.results)||[]).map(function(r){
+   return {name:r.name,region:[r.admin1,r.country].filter(Boolean).join(" · "),lat:r.latitude,lon:r.longitude,online:true};
+  });
+  var seen={},merged=[];
+  online.concat(builtin).forEach(function(c){
+   var k=c.name+"|"+(c.region||"");if(!seen[k]){seen[k]=1;merged.push(c)}
+  });
+  cityResults=merged.slice(0,8);
+  if(!cityResults.length){
+   cityResults=[{name:q,region:"联网也没搜到这个城市",manual:true}];
+   cityMsg="没搜到「"+q+"」，检查一下名字，或者选下面这个手动填温度。";
+  }else cityMsg="搜到啦，点一个城市就按它的实时温度重新搭配 💗";
+  paintCityBox();
+ }).catch(function(){
+  if(token!==cityToken)return;
+  cityBusy=false;
+  if(!builtin.length)cityResults=[{name:q,region:"联网查不到",manual:true}];
+  cityMsg="联网没查到（可能没网），先用内置城市"+(builtin.length?"":"；也可以选下面这个，温度自己填")+"。";
+  paintCityBox();
+ });
+}
+function refreshCityWeather(c,silent){
+ if(!c||c.lat==null||c.lon==null||typeof fetch==="undefined"||navigator.onLine===false)return Promise.resolve(false);
+ var token=++cityToken;
+ var url="https://api.open-meteo.com/v1/forecast?latitude="+c.lat+"&longitude="+c.lon
+  +"&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
+ return fetchJsonTimeout(url,6500).then(function(j){
+  if(token!==cityToken)return false;
+  var cur=j&&j.current?j.current.temperature_2m:null;
+  if(cur==null||isNaN(Number(cur)))return false;
+  todayCity=c.name;todayTemp=String(Math.round(Number(cur)));
+  var mx=j.daily&&j.daily.temperature_2m_max?j.daily.temperature_2m_max[0]:null;
+  var mn=j.daily&&j.daily.temperature_2m_min?j.daily.temperature_2m_min[0]:null;
+  todayWeather={source:"live",high:mx==null?null:Math.round(Number(mx)),low:mn==null?null:Math.round(Number(mn)),at:(j.current&&j.current.time)||""};
+  if(typeof searchTemp!=="undefined")searchTemp=todayTemp;
+  if(silent)paintWeather();
+  return true;
+ }).catch(function(){return false});
+}
+function selectCity(c){
+ if(!c)return;
+ syncTodayInputs();
+ todayCity=c.name;cityQuery="";cityResults=[];cityMsg="";
+ if(c.manual){
+  todayWeather={source:"manual",high:null,low:null,at:""};
+  genTodayOutfits(true);render();scrollToResult();
+  toast("城市换成"+c.name+"啦，温度在框里填你那边的 ℃ 🧸");return;
+ }
+ var fallbackTemp=String(citySeasonTemp(c));
+ cityMsg="正在查"+c.name+"的实时温度…";paintCityBox();
+ refreshCityWeather(c,false).then(function(ok){
+  if(!ok){
+   todayCity=c.name;todayTemp=fallbackTemp;
+   todayWeather={source:c.builtin?"offline":"manual",high:null,low:null,at:""};
+   if(typeof searchTemp!=="undefined")searchTemp=todayTemp;
+  }
+  genTodayOutfits(true);render();scrollToResult();
+  toast(ok?("📍 "+todayCity+"现在约"+todayTemp+"℃，按这个温度搭好啦"):("📍 "+todayCity+"先按"+todayTemp+"℃搭，温度可手动改"));
+ });
+}
+/* ---------- 风格 / 场合：自由输入 + 常用标签 ----------
+   输入任意词都识别关键词：风格按衣柜标签（颜色/特点/品类）匹配生成，
+   匹配不到明说并给最接近的；场合如「去迪士尼」「见男朋友妈妈」也识别，
+   并给对应的妆容配饰建议。温度硬筛选不变。 */
+var STYLE_MAP=[
+ {label:"粉色 miu系",keys:["miu","缪缪"],terms:["粉色","波点","格纹","蝴蝶结","针织","荷叶边"],tip:"妆容走蜜桃粉腮红+豆沙粉唇，配珍珠发夹/玛丽珍，miu 感拉满"},
+ {label:"韩系软糯",keys:["韩系","韩式","韩国","软糯","温柔"],terms:["针织","奶油白","米白","粉色","米色"],tip:"奶油肌+粉棕眼影，头发微卷披肩，配小包和珍珠耳钉"},
+ {label:"甜美",keys:["甜美","甜妹","可爱","少女"],terms:["粉色","蝴蝶结","荷叶边","裙","网纱"],tip:"腮红打满面中，蜜桃奶茶唇，双麻花或蝴蝶结发夹"},
+ {label:"复古",keys:["复古","港风","vintage"],terms:["格纹","芥末黄","棕色","牛角扣","斗篷","条纹"],tip:"暖棕眼影+砖红唇薄涂，金色小耳圈，头发微卷"},
+ {label:"甜酷",keys:["酷","甜酷","辣妹","拽"],terms:["黑色","格纹","短裙","条纹"],tip:"灰棕眼影+上挑眼线，银色耳饰，黑发箍或高马尾"},
+ {label:"学院风",keys:["学院","学生","校服","jk"],terms:["格纹","针织","百褶","条纹","乐福"],tip:"清透底妆+粉棕眼影，乐福鞋配袜子，头发半扎"},
+ {label:"芭蕾风",keys:["芭蕾","ballet"],terms:["粉色","网纱","荷叶边","蝴蝶结","奶油白"],tip:"粉嫩腮红+亮片眼头，盘发或半扎配小蝴蝶结，珍珠耳钉"},
+ {label:"法式",keys:["法式","法风","巴黎"],terms:["米白","黑色","针织","条纹","简约"],tip:"哑光底妆+红唇薄涂，头发自然微卷，配细项链"},
+ {label:"日系",keys:["日系","日式","森系"],terms:["米色","奶油白","格纹","针织","棕色"],tip:"清透水光肌+杏色腮红，低马尾配丝巾或小发夹"},
+ {label:"通勤简约",keys:["通勤","简约","清冷","干练","高级"],terms:["黑色","米色","奶油白","针织","灰色"],tip:"干净哑光妆+玫瑰豆沙唇，直发或低马尾，银色小耳饰"},
+ {label:"千金大小姐",keys:["千金","大小姐","富家","名媛"],terms:["奶油白","粉色","蝴蝶结","珍珠","荷叶边"],tip:"精致奶油肌+珍珠耳钉，头发大波浪，配小包别叠大图案"},
+ {label:"新中式",keys:["新中式","国风","旗袍","汉服"],terms:["红色","黑色","米白","盘扣"],tip:"哑光底妆+正红唇，盘发配小发簪感发夹，耳饰做小"},
+ {label:"休闲运动",keys:["休闲","运动","街头","卫衣"],terms:["卫衣","条纹","黑色","灰色"],tip:"淡妆+润唇，头发高马尾，配舒服的鞋和大包"}
+];
+var OCC_MAP=[
+ {label:"见家长",keys:["见家长","男朋友妈妈","女朋友妈妈","见妈妈","见爸爸","见父母","婆婆","丈母娘"],terms:["米白","奶油白","针织","米色","粉色"],avoid:["网纱","吊带","抹胸","无袖"],tip:"妆容乖巧干净：柔雾底妆+豆沙唇，腮红淡淡的；珍珠耳钉，头发披肩或低马尾，裙长和领口都稳一点，长辈看着舒服"},
+ {label:"迪士尼/乐园",keys:["迪士尼","乐园","游乐园","环球影城","disney"],terms:["粉色","蝴蝶结","格纹","裙","奶油白"],tip:"腮红和亮片眼影拍照更出片，配发箍/蝴蝶结发夹；鞋一定要舒服能走一天，包选斜挎小包，冷热都备一件外套"},
+ {label:"上班通勤",keys:["上班","通勤","办公室","开会"],terms:["黑色","米色","针织","奶油白","灰色"],avoid:["网纱","吊带"],tip:"干净哑光妆+豆沙唇，头发利落，配乐福鞋和能装东西的包"},
+ {label:"约会",keys:["约会","情人节","二人世界"],terms:["粉色","裙","蝴蝶结","针织","荷叶边"],tip:"蜜桃腮红+水光唇，头发微卷，香水喷耳后少量，配小包和珍珠耳钉"},
+ {label:"拍照出片",keys:["拍照","出片","写真","打卡"],terms:["粉色","格纹","蝴蝶结","奶油白","裙"],tip:"腮红和卧蚕加重一点镜头才吃妆，配发夹耳饰，背景选干净浅墙避撞色"},
+ {label:"旅行",keys:["旅行","旅游","韩国","首尔","釜山","出国","度假"],terms:["针织","格纹","奶油白","粉色","黑色"],tip:"底妆选持妆的，配舒服的鞋和斜挎包；每天换显眼单品拍照不重样，外套备一件应对温差"},
+ {label:"演唱会追星",keys:["演唱会","追星","音乐节","live","应援"],terms:["粉色","裙","格纹","黑色","蝴蝶结"],tip:"眼妆和腮红加重、亮片点眼头，头发半扎不挡视线；鞋要舒服能站，包选小斜挎"},
+ {label:"咖啡厅",keys:["咖啡","咖啡厅","下午茶","探店"],terms:["奶油白","米色","针织","格纹","棕色"],tip:"奶油肌+杏色腮红，头发微卷，配珍珠发夹，窗边柔光最出片"},
+ {label:"海边",keys:["海边","海滩","沙滩","看海"],terms:["奶油白","粉色","裙","蓝色","白色"],tip:"防水底妆+蜜桃腮红，头发编发防海风，配草编感小包和凉鞋（温度低时先保暖）"},
+ {label:"逛街购物",keys:["逛街","购物","商场","买衣服"],terms:["针织","黑色","格纹","奶油白"],tip:"淡妆出门，鞋选好走的，包选能装的，衣服方便试穿脱外套"},
+ {label:"生日",keys:["生日","派对","party"],terms:["粉色","裙","蝴蝶结","荷叶边","奶油白"],tip:"腮红打满+亮片眼影，头发大波浪或半扎蝴蝶结，拍照做主角"},
+ {label:"见朋友闺蜜",keys:["见朋友","闺蜜","姐妹","聚会","聚餐","吃饭"],terms:["粉色","针织","格纹","奶油白"],tip:"日常精致妆，姐妹装同色系不同款，配小发夹一起拍照"},
+ {label:"面试正式",keys:["面试","正式","答辩","汇报"],terms:["黑色","米色","奶油白","灰色","针织"],avoid:["网纱","吊带","荷叶边"],tip:"干净哑光妆+豆沙唇，头发扎利落，耳饰只戴小耳钉，鞋选乐福/低跟"},
+ {label:"参加婚礼",keys:["婚礼","结婚","喜酒","伴娘"],terms:["粉色","裙","奶油白","荷叶边"],avoid:["白色连衣裙"],tip:"精致妆+珍珠耳饰，避开纯白抢新娘，头发盘起或大波浪"},
+ {label:"上学",keys:["上学","学校","上课","校园","毕业"],terms:["格纹","针织","条纹","黑色"],tip:"清透淡妆，头发半扎，配乐福鞋和双肩/托特包"},
+ {label:"运动户外",keys:["运动","健身","爬山","露营","滑雪","跑步"],terms:["卫衣","黑色","灰色","条纹"],tip:"防晒+淡妆，头发高马尾，鞋选运动鞋，保暖和透气按温度来"},
+ {label:"逛展博物馆",keys:["逛展","博物馆","美术馆","展览"],terms:["黑色","米色","奶油白","格纹"],tip:"哑光妆+红唇薄涂，配细项链，背景干净衣服更显质感"},
+ {label:"日常出门",keys:["日常","出门","随便","平时"],terms:["针织","粉色","奶油白","黑色"],tip:"日常淡妆，配小发夹和舒服的鞋，轻松出门"}
+];
+function wardrobeHitCount(term){
+ if(!term||typeof state==="undefined"||!state.items)return 0;
+ return state.items.filter(function(it){
+  return ((it.name||"")+(it.cat||"")+(it.color||"")+(it.style||"")).indexOf(term)>=0;
+ }).length;
+}
+function expandStyleOcc(style,occ){
+ var terms=[],labels=[],tips=[],avoid=[],unmatched=[],closest=[];
+ function add(list,v){if(v&&list.indexOf(v)<0)list.push(v)}
+ function process(map,input,kind,fallbackLabel){
+  input=String(input||"").trim();if(!input)return;
+  var matched=false;
+  map.forEach(function(e){
+   var hit=e.keys.some(function(k){
+    return input.toLowerCase().indexOf(k.toLowerCase())>=0||(input.length>=2&&k.indexOf(input)>=0);
+   });
+   if(hit){matched=true;add(labels,kind+"「"+input+"」→ "+e.label);
+    e.terms.forEach(function(t){add(terms,t)});
+    (e.avoid||[]).forEach(function(t){add(avoid,t)});
+    if(e.tip)add(tips,e.label+"："+e.tip);}
+  });
+  input.split(/[\s,，、\/·]+/).forEach(function(tok){
+   tok=tok.trim();
+   if(tok.length>=2&&wardrobeHitCount(tok)>0){matched=true;add(terms,tok)}
+  });
+  if(!matched){
+   unmatched.push(input);
+   var best=null,bestScore=-1;
+   map.forEach(function(e){
+    var score=0;
+    e.keys.concat([e.label]).forEach(function(k){
+     for(var i=0;i<input.length;i++)if(k.indexOf(input[i])>=0)score++;
+    });
+    if(score>bestScore){bestScore=score;best=e}
+   });
+   if(!best||bestScore<2)best=map.filter(function(e){return e.label===fallbackLabel})[0]||map[0];
+   if(best){add(closest,best.label);best.terms.forEach(function(t){add(terms,t)});
+    (best.avoid||[]).forEach(function(t){add(avoid,t)});
+    if(best.tip)add(tips,best.label+"："+best.tip);}
+  }
+ }
+ process(OCC_MAP,occ,"场合","日常出门");
+ process(STYLE_MAP,style,"风格","粉色 miu系");
+ return {terms:terms,labels:labels,tips:tips,avoid:avoid,unmatched:unmatched,closest:closest,style:style||"",occ:occ||""};
+}
+function planNoteHTML(){
+ if(!todayPlan)return "";
+ var p=todayPlan,h='<div class="note">💡 我听懂啦：<b>'+esc(todayCity)+" "+esc(todayTemp)+"℃</b>（"+esc(weatherSourceText())+"）";
+ if(p.labels.length)h+="<br>"+p.labels.map(esc).join("<br>");
+ if(p.unmatched.length)h+="<br>「"+p.unmatched.map(esc).join("、")+"」你衣柜里还没有完全对上的标签，我按最接近的 <b>"+p.closest.map(esc).join("、")+"</b> 给你搭，不硬凑。";
+ if(p.terms.length)h+="<br>优先挑带这些标签的衣服：<b>"+p.terms.slice(0,8).map(esc).join(" / ")+"</b>，再过温度和配色关。";
+ if(p.tips.length)h+="<br>💄 妆容配饰："+p.tips.map(esc).join("<br>");
+ return h+"</div>";
+}
+function genTodayOutfits(keepTemp){
+ var savedTemp=todayTemp,savedWeather=todayWeather;
+ syncTodayInputs();
+ if(keepTemp){todayTemp=savedTemp;todayWeather=savedWeather}
+ todayPlan=expandStyleOcc(todayStyle,todayOcc);
+ todayResults=autoOutfits({count:3,temp:todayTemp,keyword:todayStyle+" "+todayOcc,terms:todayPlan.terms,avoidTerms:todayPlan.avoid});
+ if(typeof searchTemp!=="undefined")searchTemp=todayTemp;
+ return todayResults;
+}
+function tagChipsHTML(act,tags,current){
+ return '<div class="chips" id="'+act+'-tags">'+tags.map(function(t){
+  return '<button type="button" class="chip'+(t===current?" on":"")+'" data-act="'+act+'-tag" data-v="'+esc(t)+'">'+esc(t)+'</button>';
+ }).join("")+'</div>';
+}
+function filterTagChips(act,q){
+ var box=document.getElementById(act+"-tags");if(!box)return;
+ q=String(q||"").trim();var shown=0;
+ box.querySelectorAll(".chip").forEach(function(c){
+  var v=c.getAttribute("data-v")||"";
+  var show=!q||v.indexOf(q)>=0||q.indexOf(v)>=0;
+  c.style.display=show?"":"none";if(show)shown++;
+  c.classList.toggle("on",v===q);
+ });
+ var hint=document.getElementById(act+"-hint");
+ if(hint)hint.textContent=q&&!shown?"没有这个常用标签没关系，任意输入点「帮我搭」就行，我会识别关键词 💗":"常用标签点一下就行，也可以自己随便输入。";
 }
 /* 冬天衣柜不够保暖就明说差什么，不拿夏装凑数 */
 function winterGapHTML(items,temp){
@@ -1439,7 +1768,12 @@ function autoOutfits(opts){
  /* 没给温度就按打开日期的季节默认温度（冬天约0℃左右），不再四季乱搭 */
  var temp=(opts.temp!=null&&opts.temp!=="")?Number(opts.temp):defaultTempForDate().temp;
  if(isNaN(temp))temp=defaultTempForDate().temp;
- function hit(it){return !!(kw&&(it.name+it.cat+it.color+it.style).indexOf(kw)>=0)}
+ var terms=(opts.terms&&opts.terms.length)?opts.terms:(kw?[kw]:[]);
+ var avoidTerms=opts.avoidTerms||[];
+ function itemText(it){return (it.name||"")+(it.cat||"")+(it.color||"")+(it.style||"")}
+ function hitScore(it){var tx=itemText(it),sc=0;terms.forEach(function(t){if(t&&tx.indexOf(t)>=0)sc++});return sc}
+ function avoidScore(it){var tx=itemText(it),sc=0;avoidTerms.forEach(function(t){if(t&&tx.indexOf(t)>=0)sc++});return sc}
+ function hit(it){return hitScore(it)>0}
  var byRole={onepiece:[],top:[],bottom:[],outer:[],shoes:[],bag:[],acc:[],leg:[]};
  pool.forEach(function(it){var r=itemRole(it);if(byRole[r])byRole[r].push(it)});
  /* 核心只有两种成立的组法：连衣裙单穿整套，或上衣+下装/半裙各一件；
@@ -1455,7 +1789,7 @@ function autoOutfits(opts){
  if(!cores.length)return [];
  function coreScore(core){
   var score=0,p=paletteInfo(core);
-  core.forEach(function(it){if(hit(it))score+=4;if(avoid[it.id])score-=6});
+  core.forEach(function(it){score+=Math.min(hitScore(it),3)*2.4;score-=Math.min(avoidScore(it),2)*5;if(avoid[it.id])score-=6});
   if(core.length===2&&seasonClash(core[0].season,core[1].season))score-=2.5;
   if(p.hasEcho)score+=1.5;
   if(p.fams.length<=2)score+=1;
@@ -1475,7 +1809,7 @@ function autoOutfits(opts){
   variants.forEach(function(outer){
    var score=coreScore(core)+Math.random()*1.5;
    if(outer){
-    if(hit(outer))score+=4;if(avoid[outer.id])score-=6;
+    score+=Math.min(hitScore(outer),3)*2.4;score-=Math.min(avoidScore(outer),2)*5;if(avoid[outer.id])score-=6;
     if(temp<=10)score+=(outer.thick==="厚"||outer.thick==="加绒")?5:1; /* 厚外套冬天排第一，毛线帽也配给它 */
     else if(temp<15)score+=1.5;
     else if(temp<18)score+=0.5;
@@ -1507,7 +1841,7 @@ function autoOutfits(opts){
   var setFams={};
   (setForColor||[]).forEach(function(i){colorFamilies(i).forEach(function(f){setFams[f]=1})});
   return c.map(function(it){
-   var sc=(hit(it)?4:0)+Math.random()*2-(prefSeason&&seasonClash(it.season,prefSeason)?2:0);
+   var sc=Math.min(hitScore(it),3)*2+Math.random()*2-(prefSeason&&seasonClash(it.season,prefSeason)?2:0);
    var fams=colorFamilies(it);
    if(fams.some(function(f){return setFams[f]}))sc+=1.5;
    else if(fams.length)sc-=1;
@@ -1910,7 +2244,7 @@ function viewHome(){
  var out='<div class="greet"><div class="hi">'+hi+' 🧸</div>'
   +'<div class="dt">'+now.getFullYear()+'年'+(now.getMonth()+1)+'月'+now.getDate()+'日 · 星期'+wk+'</div>'
   +'<div class="stats"><span>👚 '+state.items.length+' 件衣服</span><span>👗 '+state.outfits.length+' 套搭配</span>'
-  +'<span>🌡️ '+esc(todayCity)+'约 '+esc(todayTemp)+'℃ · 按今天温度搭</span>'+(tripDays>0?'<span>✈️ 韩国出发还有 '+tripDays+' 天</span>':"")+'</div></div>'
+  +'<span id="home-weather">🌡️ '+esc(todayCity)+'约 '+esc(todayTemp)+'℃ · '+esc(weatherSourceText())+'</span>'+(tripDays>0?'<span>✈️ 韩国出发还有 '+tripDays+' 天</span>':"")+'</div></div>'
   +'<div class="quick">'
   +'<button data-act="focus-paste"><span class="qi" style="background:#fde7ef">📋</span>粘贴加衣</button>'
   +'<button data-act="upload"><span class="qi" style="background:#fdf0dc">🖼️</span>上传照片</button>'
@@ -2319,7 +2653,7 @@ function canvasMain(){
 
 /* ---------- 搜索三趴 / 今日 ---------- */
 function viewSearch(){
- var h='<div class="card"><h2>🔍 搜索搭配</h2><div class="sub">搜一件衣服，或者搜想在哪穿（比如：格纹裙、韩国拍照、演唱会、约会、上班）。本地版不联网，下面三趴自动出结果。搭配默认按今天的温度来，不合温度的衣服不会混进来。</div>'
+ var h='<div class="card"><h2>🔍 搜索搭配</h2><div class="sub">搜一件衣服，或者搜想在哪穿（比如：格纹裙、韩国拍照、演唱会、约会、上班）。下面三趴自动出结果。城市温度在首页搜任意城市（联网查实时、没网用内置列表），搭配默认按这个温度来，不合温度的衣服不会混进来。风格场合也能随便搜，比如迪士尼、见家长、芭蕾风。</div>'
  +'<div class="searchbox" style="margin-top:10px"><input type="text" id="search-kw" placeholder="想搜什么？例如 格纹裙 / 韩国拍照" value="'+esc(searchKw)+'"><button class="btn primary" data-act="do-search">搜索</button></div>'
  +'<div class="chips">'+["格纹裙","韩国拍照","演唱会","约会","上班","冬天保暖","粉色"].map(function(k){return '<button class="chip" data-act="quick-search" data-k="'+k+'">'+k+'</button>'}).join("")+'</div>'
  +'<label class="f">温度 ℃（已按今天季节默认填好，可改）</label><input type="number" id="search-temp" value="'+esc(searchTemp)+'" placeholder="例如 3">'
@@ -2340,18 +2674,33 @@ function viewSearch(){
  return h+'</div>';
 }
 function viewToday(){
- var cityOpts=["徐州","釜山","首尔"].map(function(c){
-  return '<option'+(c===todayCity?" selected":"")+'>'+c+'</option>';
+ var quick=["徐州","釜山","首尔"].map(function(c){
+  return '<button type="button" class="chip'+(c===todayCity?" on":"")+'" data-act="city-quick" data-v="'+c+'">📍 '+c+'</button>';
  }).join("");
+ var occTags=["上班","约会","拍照出片","旅行","演唱会","咖啡厅","海边","逛街","生日","见朋友","去迪士尼","见男朋友妈妈","日常出门"];
+ var styleTags=["粉色 miu系","韩系软糯","甜美","复古","甜酷","学院风","芭蕾风","法式","日系","通勤简约","千金大小姐","清冷简约"];
  var h='<div class="card"><h2>☀️ 今日穿什么</h2>'
  +'<div class="note" id="temp-note" style="margin-top:0">'+tempDefaultNote(todayCity)+'</div>'
- +'<div class="grid2"><div><label class="f">今天去哪</label><select id="today-occ"><option>日常出门</option><option>上班</option><option>约会</option><option>拍照出片</option><option>演唱会</option><option>韩国旅行</option></select></div>'
- +'<div><label class="f">今天温度 ℃（已默认填好，可改）</label><input type="number" id="today-temp" value="'+esc(todayTemp)+'" placeholder="例如 1"></div></div>'
- +'<div class="grid2"><div><label class="f">城市（可改，温度跟着变）</label><select id="today-city">'+cityOpts+'</select></div>'
- +'<div><label class="f">风格</label><select id="today-style"><option>粉色 miu系</option><option>韩系软糯</option><option>复古</option><option>清冷简约</option></select></div></div>'
- +'<div class="bar"><button class="btn primary" data-act="gen-today">✨ 按 '+esc(todayTemp)+'℃ 帮我搭</button>'
+ +'<label class="f">城市（可以搜索，不只三个）</label>'
+ +'<div class="searchbox"><input type="text" id="today-city-q" placeholder="输入城市名，如 南京 / 济州 / 东京" value="'+esc(cityQuery)+'" autocomplete="off"><button type="button" class="btn primary" data-act="city-search">🔍 搜城市</button></div>'
+ +'<div class="chips">'+quick+'</div>'
+ +'<div class="free-hint" id="city-msg">'+esc(cityMsg||"联网搜任意城市并查实时温度；没网也能搜内置的中国+韩国城市。")+'</div>'
+ +'<div id="city-results">'+cityResultsHTML()+'</div>'
+ +'<div class="weather-line" id="weather-line">'+weatherLineHTML()+'</div>'
+ +'<div class="grid2"><div><label class="f">今天温度 ℃（可手动改）</label><input type="number" id="today-temp" value="'+esc(todayTemp)+'" placeholder="例如 1"></div>'
+ +'<div><label class="f">温度来源</label><input type="text" value="'+esc(weatherSourceText())+'" readonly aria-label="温度来源"></div></div>'
+ +'<label class="f">今天去哪（可以搜索/随便输入）</label>'
+ +'<input type="text" id="today-occ" placeholder="如 去迪士尼 / 见男朋友妈妈 / 咖啡厅" value="'+esc(todayOcc)+'" autocomplete="off">'
+ +tagChipsHTML("occ",occTags,todayOcc)
+ +'<div class="free-hint" id="occ-hint">常用标签点一下就行，也可以自己随便输入。</div>'
+ +'<label class="f">风格（可以搜索/随便输入）</label>'
+ +'<input type="text" id="today-style" placeholder="如 芭蕾风 / 甜酷 / 法式 / 千金" value="'+esc(todayStyle)+'" autocomplete="off">'
+ +tagChipsHTML("style",styleTags,todayStyle)
+ +'<div class="free-hint" id="style-hint">常用标签点一下就行，也可以自己随便输入，匹配不到我会给最接近的。</div>'
+ +'<div class="bar"><button class="btn primary" id="gen-today-btn" data-act="gen-today">✨ 按 '+esc(todayTemp)+'℃ 帮我搭</button>'
  +'<button class="btn" data-act="gen-today">🔀 换一批</button></div>';
  if(todayResults){
+   h+=planNoteHTML();
    if(todayResults.length&&todayResults.length<3)
      h+='<div class="note">'+esc(todayCity)+' '+esc(todayTemp)+'℃，你衣柜里这个温度能穿的就这 '+todayResults.length+' 套，我不拿春夏裙子、网纱上衣凑数 🧸 每套下面写了还差什么保暖件。</div>';
    h+=todayResults.length?todayResults.map(function(s,i){return outfitCardHTML(s,i,todayTemp)}).join("")
@@ -2509,7 +2858,7 @@ function backupHTML(){
  +'<div class="bar"><button class="btn" data-act="export-backup">导出备份 JSON</button>'
  +'<button class="btn" data-act="import-backup">导入备份</button>'
  +'<button class="btn danger" data-act="reset-all">清空重来</button></div>'
- +'<div class="note">诚实说明：本地版没有联网功能，所以没有一键联网识别、实时天气、真实商品自动刷新。粘贴图片后用点选快速归类，温度手动填，买新衣给搜索关键词——其他功能都在本机完成。</div></div>';
+ +'<div class="note">说明：衣服数据都存在本机。城市温度联网时会用 Open-Meteo 查实时天气，没网用内置城市列表+季节温度，温度也能手动改；粘贴图片后用点选快速归类，买新衣给搜索关键词。</div></div>';
  return h;
 }
 function render(anim){
@@ -3249,8 +3598,8 @@ document.addEventListener("click",function(e){
  }
  else if(act==="do-search"||act==="quick-search"){
    searchKw=act==="quick-search"?el.getAttribute("data-k"):$("#search-kw").value.trim();
-   searchTemp=($("#search-temp")&&$("#search-temp").value!=="")?$("#search-temp").value:String(defaultTempForDate(todayCity).temp);
-   searchResults=autoOutfits({count:3,keyword:searchKw,temp:searchTemp});
+   searchTemp=($("#search-temp")&&$("#search-temp").value!=="")?$("#search-temp").value:String(todayTemp);
+   var sp=expandStyleOcc(searchKw,searchKw);searchResults=autoOutfits({count:3,keyword:searchKw,temp:searchTemp,terms:sp.terms,avoidTerms:sp.avoid});
    render();scrollToResult();
  }
  else if(act==="copy-kw"){
@@ -3282,10 +3631,23 @@ document.addEventListener("click",function(e){
    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(rkw).then(refCopied,refFallback);
    else refFallback();
  }
+ else if(act==="city-search"){
+   var cq=$("#today-city-q");searchCities(cq?cq.value:"");
+ }
+ else if(act==="city-pick"){
+   selectCity(cityResults[Number(el.getAttribute("data-idx"))]);
+ }
+ else if(act==="city-quick"){
+   var qc=builtinCity(el.getAttribute("data-v"));
+   if(qc)selectCity(qc);
+ }
+ else if(act==="occ-tag"||act==="style-tag"){
+   var tv=el.getAttribute("data-v");
+   if(act==="occ-tag"){todayOcc=tv;var oi=$("#today-occ");if(oi)oi.value=tv;filterTagChips("occ",tv)}
+   else{todayStyle=tv;var si=$("#today-style");if(si)si.value=tv;filterTagChips("style",tv)}
+ }
  else if(act==="gen-today"){
-   todayCity=$("#today-city")?$("#today-city").value:todayCity;
-   todayTemp=($("#today-temp")&&$("#today-temp").value!=="")?$("#today-temp").value:String(defaultTempForDate(todayCity).temp);
-   todayResults=autoOutfits({count:3,temp:todayTemp,keyword:$("#today-occ").value});
+   genTodayOutfits();
    render();scrollToResult();
  }
  else if(act==="gen-trip"){
@@ -3383,14 +3745,27 @@ $("#import-input").addEventListener("change",function(e){
  r.readAsText(f);e.target.value="";
 });
 document.addEventListener("change",function(e){
- if(e.target.id==="today-city"){
-  todayCity=e.target.value;
-  todayTemp=String(defaultTempForDate(todayCity).temp);
-  var ti=$("#today-temp");if(ti)ti.value=todayTemp;
-  var tn=$("#temp-note");if(tn)tn.innerHTML=tempDefaultNote(todayCity);
+ if(e.target.id==="today-temp"&&e.target.value!==""){
+  todayTemp=e.target.value;
+  todayWeather={source:"manual",high:todayWeather.high,low:todayWeather.low,at:""};
+  paintWeather();
  }
 });
 document.addEventListener("input",function(e){
+ if(e.target.id==="today-city-q"){
+  cityQuery=e.target.value;
+  clearTimeout(cityTimer);
+  var qv=e.target.value;
+  cityTimer=setTimeout(function(){searchCities(qv)},380);
+ }
+ if(e.target.id==="today-occ"){todayOcc=e.target.value;filterTagChips("occ",e.target.value)}
+ if(e.target.id==="today-style"){todayStyle=e.target.value;filterTagChips("style",e.target.value)}
+ if(e.target.id==="today-temp"&&e.target.value!==""){
+  todayTemp=e.target.value;
+  if(todayWeather.source!=="manual")todayWeather={source:"manual",high:todayWeather.high,low:todayWeather.low,at:""};
+  var wl2=$("#weather-line");if(wl2)wl2.innerHTML=weatherLineHTML();
+  var gb2=$("#gen-today-btn");if(gb2)gb2.textContent="✨ 按 "+todayTemp+"℃ 帮我搭";
+ }
  if(e.target.id==="piece-size"&&draft.sel&&draft.place[draft.sel]&&!draft.place[draft.sel].lock){
    draft.place[draft.sel].w=Number(e.target.value);
    var piece=document.querySelector('[data-piece="'+draft.sel+'"]');
@@ -3410,6 +3785,8 @@ document.addEventListener("input",function(e){
 document.addEventListener("keydown",function(e){
  if(e.target.id==="q"&&e.key==="Enter")render();
  if(e.target.id==="search-kw"&&e.key==="Enter"){var b=document.querySelector('[data-act="do-search"]');if(b)b.click()}
+ if(e.target.id==="today-city-q"&&e.key==="Enter"){e.preventDefault();searchCities(e.target.value)}
+ if((e.target.id==="today-occ"||e.target.id==="today-style"||e.target.id==="today-temp")&&e.key==="Enter"){e.preventDefault();genTodayOutfits();render();scrollToResult()}
 });
 /* 自由拼搭手势：拖动对齐吸附、双指捏合缩放旋转、控制点缩放旋转，松手回弹 */
 var gesture=null,activePtrs={};
@@ -3877,6 +4254,7 @@ document.addEventListener("pointerdown",function(e){
 },{passive:true});
 /* ---------- 启动页：最多3秒自动进主页，轻点任意处立即进（同时解锁竖琴），绝不卡住 ---------- */
 render("fade");
+try{var __initCity=builtinCity(todayCity);if(__initCity)refreshCityWeather(__initCity,true)}catch(e){}
 tryAutoplayOpening();
 var splashTimer,splashDone=false;
 function finishSplash(){
