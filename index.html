@@ -690,8 +690,34 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(232,106,146,.1
 <body style="background:#f9c9da;margin:0">
 <div id="phone">
 <header id="appbar"><div class="brand"><div><div class="t">小衣橱</div><div class="s">今天穿什么呢</div></div></div></header>
-<main id="app"><div class="screen"><div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">今天穿什么呢？</div></div></div></main>
-<nav id="tabs" aria-label="主导航"><button class="on" type="button">首页</button><button type="button">服装</button><button type="button">搭配</button><button type="button">灵感</button><button type="button">我的</button></nav>
+<main id="app"><div class="screen">
+<div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">今天穿什么呢？</div>
+<div class="stats"><span>👚 我的衣服</span><span>👗 我的搭配</span><span>🌡️ 徐州约 1℃ · 季节默认温度</span></div></div>
+<div class="quick">
+<button type="button" data-act="focus-paste"><span class="qi" style="background:#fde7ef">📋</span>粘贴加衣</button>
+<button type="button" data-act="upload"><span class="qi" style="background:#fdf0dc">🖼️</span>上传照片</button>
+<button type="button" data-act="sub" data-v="trip"><span class="qi" style="background:#e2f0fb">✈️</span>韩国旅行</button>
+<button type="button" data-act="sub" data-v="calendar"><span class="qi" style="background:#e6f4e4">📅</span>穿搭日历</button>
+</div>
+<div class="card"><h2>☀️ 今日穿什么</h2>
+<div class="note" style="margin-top:0">城市不只三个，下面可以搜任意城市，温度也能手动改。只生成这个温度能穿的套装，春夏裙子、网纱上衣不会混进来。</div>
+<label class="f">城市（可以搜索，不只三个）</label>
+<div class="searchbox"><input type="text" id="today-city-q" placeholder="输入城市名，如 南京 / 济州 / 东京" autocomplete="off"><button type="button" class="btn primary" data-act="city-search">🔍 搜城市</button></div>
+<div class="chips"><button type="button" class="chip on" data-act="city-quick" data-v="徐州">📍 徐州</button><button type="button" class="chip" data-act="city-quick" data-v="釜山">📍 釜山</button><button type="button" class="chip" data-act="city-quick" data-v="首尔">📍 首尔</button></div>
+<div class="free-hint">联网搜任意城市并查实时温度；没网也能搜内置的中国+韩国城市。</div>
+<div class="grid2"><div><label class="f">今天温度 ℃（可手动改）</label><input type="number" id="today-temp" value="1" placeholder="例如 1"></div>
+<div><label class="f">温度来源</label><input type="text" value="季节默认温度" readonly aria-label="温度来源"></div></div>
+<label class="f">今天去哪（可以搜索/随便输入）</label>
+<input type="text" id="today-occ" placeholder="如 去迪士尼 / 见男朋友妈妈 / 咖啡厅" value="日常出门" autocomplete="off">
+<label class="f">风格（可以搜索/随便输入）</label>
+<input type="text" id="today-style" placeholder="如 芭蕾风 / 甜酷 / 法式 / 千金" value="粉色 miu系" autocomplete="off">
+<div class="bar"><button type="button" class="btn primary" data-act="gen-today">✨ 按 1℃ 帮我搭</button>
+<button type="button" class="btn" data-act="sound-test">🎵 试听竖琴</button></div>
+</div>
+<div class="sec-head"><h2>我的衣服</h2><button type="button" data-act="tab" data-v="wardrobe">全部 ›</button></div>
+<div class="empty">衣服都在这台手机里，马上就出来啦 🧸</div>
+</div></main>
+<nav id="tabs" aria-label="主导航"><button class="on" type="button" data-act="tab" data-v="home">首页</button><button type="button" data-act="tab" data-v="wardrobe">服装</button><button type="button" data-act="tab" data-v="canvas">搭配</button><button type="button" data-act="tab" data-v="inspo">灵感</button><button type="button" data-act="tab" data-v="mine">我的</button></nav>
 </div>
 <div id="splash" aria-hidden="true" title="轻点进入">
 <span class="sp-dot" style="left:8%;top:10%;width:26px;height:26px;animation-delay:.05s"></span>
@@ -750,6 +776,176 @@ document.addEventListener("dblclick",function(e){e.preventDefault()});})();</scr
 <div id="fx-root" aria-hidden="true"></div>
 <input type="file" id="file-input" accept="image/*" multiple hidden>
 <input type="file" id="import-input" accept=".json,application/json" hidden>
+<script>
+/* 兜底首页（独立于主脚本）：HTML一到就先把完整首页渲染出来——问候、快捷入口、
+   今日穿什么（城市/温度/场合/风格都能搜能填）、我的衣服、试听竖琴。
+   主脚本正常加载后会用完整功能版覆盖它；主脚本万一在iOS上报错、旧数据迁移
+   出问题、或文件没下载完被截断，这里也绝不只剩标题卡+空白。
+   旧数据/空数据/损坏数据都走同一条安全解析，任何一步出错都不抛、不用白屏。 */
+(function(){
+"use strict";
+function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function str(v,n){return typeof v==="string"?v.slice(0,n||120):""}
+var SEED=[["芥末黄短款双排扣针织斗篷","外套","芥末黄","秋","中"],["芥末黄大圆领条纹针织长袖上衣","上衣","芥末黄","春秋","薄"],
+["奶油米色立领牛角扣羊羔绒短外套","外套","米色","冬","厚"],["黑色白色标志针织毛线帽","配饰","黑色","冬","中"],
+["白色圆领无袖内搭背心","上衣","白色","春秋","中"],["米杏拼黑网纱褶皱飞袖上衣","上衣","米色","夏","薄"],
+["黑色高腰花苞蓬蓬短裙","裙装","黑色","夏","中"],["奶油白黑蝴蝶结多层荷叶边连衣裙","裙装","奶油白","夏","薄"],
+["黑白拼接无袖荷叶边网纱连衣裙","裙装","黑色","春秋","中"]];
+function seedItems(){return SEED.map(function(a){return{name:a[0],cat:a[1],color:a[2],season:a[3],thick:a[4],img:""}})}
+function readState(){
+ try{
+  var raw=null;
+  try{raw=window.localStorage?localStorage.getItem("xiaoyichu_local_v1"):null}catch(e){raw=null}
+  var data=null;
+  if(raw){try{data=JSON.parse(raw)}catch(e){data=null}}
+  if(!data&&window.__SEED__)data=window.__SEED__;
+  if(!data||typeof data!=="object"||Array.isArray(data)||!Array.isArray(data.items))
+   return{items:seedItems(),outfits:0,calName:""};
+  var items=data.items.slice(0,2000).map(function(i){
+   i=(i&&typeof i==="object")?i:{};
+   var img=(typeof i.img==="string"&&i.img.length<3000000&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(i.img))?i.img:"";
+   return{name:str(i.name,120)||"未命名衣服",cat:str(i.cat,20)||"未分类",color:str(i.color,30)||"奶油白",
+    season:str(i.season,20)||"四季",thick:str(i.thick,10)||"中",img:img};
+  });
+  var calName="";
+  try{
+   var today=new Date().toISOString().slice(0,10);
+   var rec=data.calendar&&typeof data.calendar==="object"?data.calendar[today]:null;
+   if(rec&&typeof rec==="object")calName=str(rec.name,200);
+  }catch(e){}
+  return{items:items,outfits:Array.isArray(data.outfits)?data.outfits.length:0,calName:calName};
+ }catch(e){return{items:seedItems(),outfits:0,calName:""}}
+}
+function homeHTML(){
+ var st=readState(),now=new Date(),h=now.getHours();
+ var hi=h<6?"夜深啦":h<11?"早上好呀":h<14?"中午好呀":h<18?"下午好呀":"晚上好呀";
+ var wk=["日","一","二","三","四","五","六"][now.getDay()];
+ var m=now.getMonth()+1,temp=(m===12||m<=2)?1:m<=5?16:m<=8?29:14;
+ var tripDays=Math.ceil((new Date(2027,0,24)-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+ var occ=["上班","约会","拍照出片","旅行","演唱会","咖啡厅","海边","逛街","生日","见朋友","去迪士尼","见男朋友妈妈","日常出门"];
+ var sty=["粉色 miu系","韩系软糯","甜美","复古","甜酷","学院风","芭蕾风","法式","日系","通勤简约","千金大小姐","清冷简约"];
+ function chips(list,act,cur){return '<div class="chips">'+list.map(function(t){
+  return '<button type="button" class="chip'+(t===cur?" on":"")+'" data-act="'+act+'" data-v="'+esc(t)+'">'+esc(t)+"</button>"}).join("")+"</div>"}
+ var out='<div class="screen" id="fallback-home">'
+  +'<div class="greet"><div class="hi">'+hi+' 🧸</div>'
+  +'<div class="dt">'+now.getFullYear()+"年"+m+"月"+now.getDate()+"日 · 星期"+wk+"</div>"
+  +'<div class="stats"><span>👚 '+st.items.length+' 件衣服</span><span>👗 '+st.outfits+' 套搭配</span>'
+  +'<span>🌡️ 徐州约 '+temp+'℃ · 季节默认温度</span>'
+  +(tripDays>0?'<span>✈️ 韩国出发还有 '+tripDays+' 天</span>':"")+"</div></div>"
+  +'<div class="quick">'
+  +'<button type="button" data-act="focus-paste"><span class="qi" style="background:#fde7ef">📋</span>粘贴加衣</button>'
+  +'<button type="button" data-act="upload"><span class="qi" style="background:#fdf0dc">🖼️</span>上传照片</button>'
+  +'<button type="button" data-act="sub" data-v="trip"><span class="qi" style="background:#e2f0fb">✈️</span>韩国旅行</button>'
+  +'<button type="button" data-act="sub" data-v="calendar"><span class="qi" style="background:#e6f4e4">📅</span>穿搭日历</button></div>'
+  +'<div class="card"><h2>☀️ 今日穿什么</h2>'
+  +'<div class="note" style="margin-top:0">🌡️ 默认按徐州这个季节搭配，约 <b>'+temp+'℃</b>。城市不只三个，下面可以搜任意城市，温度也能手动改；只生成这个温度能穿的套装。</div>'
+  +'<label class="f">城市（可以搜索，不只三个）</label>'
+  +'<div class="searchbox"><input type="text" id="today-city-q" placeholder="输入城市名，如 南京 / 济州 / 东京" autocomplete="off">'
+  +'<button type="button" class="btn primary" data-act="city-search">🔍 搜城市</button></div>'
+  +'<div class="chips"><button type="button" class="chip on" data-act="city-quick" data-v="徐州">📍 徐州</button>'
+  +'<button type="button" class="chip" data-act="city-quick" data-v="釜山">📍 釜山</button>'
+  +'<button type="button" class="chip" data-act="city-quick" data-v="首尔">📍 首尔</button></div>'
+  +'<div class="free-hint">联网搜任意城市并查实时温度；没网也能搜内置的中国+韩国城市。</div>'
+  +'<div class="grid2"><div><label class="f">今天温度 ℃（可手动改）</label>'
+  +'<input type="number" id="today-temp" value="'+temp+'" placeholder="例如 1"></div>'
+  +'<div><label class="f">温度来源</label><input type="text" value="季节默认温度" readonly aria-label="温度来源"></div></div>'
+  +'<label class="f">今天去哪（可以搜索/随便输入）</label>'
+  +'<input type="text" id="today-occ" placeholder="如 去迪士尼 / 见男朋友妈妈 / 咖啡厅" value="日常出门" autocomplete="off">'
+  +chips(occ,"occ-tag","日常出门")
+  +'<label class="f">风格（可以搜索/随便输入）</label>'
+  +'<input type="text" id="today-style" placeholder="如 芭蕾风 / 甜酷 / 法式 / 千金" value="粉色 miu系" autocomplete="off">'
+  +chips(sty,"style-tag","粉色 miu系")
+  +'<div class="bar"><button type="button" class="btn primary" data-act="gen-today">✨ 按 '+temp+'℃ 帮我搭</button>'
+  +'<button type="button" class="btn" data-act="gen-today">🔀 换一批</button>'
+  +'<button type="button" class="btn" data-act="sound-test">🎵 试听竖琴</button></div>'
+  +(st.calName?'<div class="note">📅 今天已记录穿：<b>'+esc(st.calName)+"</b></div>":"")
+  +"</div>";
+ if(st.items.length){
+  out+='<div class="sec-head"><h2>我的衣服</h2><button type="button" data-act="tab" data-v="wardrobe">全部 '+st.items.length+' 件 ›</button></div>'
+   +'<div class="items">'+st.items.slice(0,6).map(function(it){
+     return '<div class="item" role="button" tabindex="0" aria-label="'+esc(it.name)+'">'
+      +'<div class="ph">'+(it.img?'<img draggable="false" loading="lazy" decoding="async" src="'+esc(it.img)+'" alt="'+esc(it.name)+'">'
+        :'<span class="thumb noimg-thumb" style="padding:8px 14px;border-radius:12px">无图</span>')+"</div>"
+      +'<div class="meta"><div class="nm">'+esc(it.name)+'</div><div class="tg">'
+      +esc(it.cat)+" · "+esc(it.color)+" · "+esc(it.season)+" · "+esc(it.thick)+"</div></div></div>";
+    }).join("")+"</div>";
+ }else{
+  out+='<div class="sec-head"><h2>我的衣服</h2></div>'
+   +'<div class="empty">这里还没有衣服 🧸<br>复制一张衣服图按 Ctrl+V，或点上面「上传照片」加进来。</div>';
+ }
+ return out+"</div>";
+}
+function renderFallback(){
+ try{
+  var app=document.getElementById("app");
+  if(app&&!window.__mainReady)app.innerHTML=homeHTML();
+  window.__fallbackHome=true;
+ }catch(e){}
+}
+window.__renderFallbackHome=renderFallback;
+renderFallback();
+/* 主脚本迟迟没就绪（报错/没下载完）：首页照常在，只在顶部加一行温和提示+重新加载，
+   绝不盖住内容。主脚本一旦就绪会整页覆盖，这行自然消失。 */
+setTimeout(function(){
+ try{
+  if(window.__mainReady)return;
+  var scr=document.getElementById("fallback-home");
+  if(!scr||document.getElementById("fallback-note"))return;
+  var note=document.createElement("div");
+  note.id="fallback-note";note.className="note";note.style.margin="0 0 12px";
+  note.innerHTML='完整功能还在加载，首页先给你看好啦 💗 如果一直不动，点这里重新加载一次。'
+   +' <button type="button" class="btn small primary" data-act="fallback-reload">重新加载 ♪</button>'
+   +' <button type="button" class="btn small" data-act="sound-test">🎵 试听竖琴</button>';
+  scr.insertBefore(note,scr.firstChild);
+ }catch(e){}
+},3800);
+/* 兜底竖琴：主脚本没就绪时试听也能响（同款梦幻滑音，点按手势里同步解锁） */
+function fallbackHarp(){
+ try{
+  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  var ctx=window.__fallbackAudioCtx||(window.__fallbackAudioCtx=new AC());
+  if(ctx.resume)ctx.resume();
+  var master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
+  [523,659,784,988,1175,1568].forEach(function(f,i){
+   [[f,.20,2],[f*2,.055,.9]].forEach(function(part){
+    var t=ctx.currentTime+.02+i*.09,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type="sine";o.frequency.setValueAtTime(part[0],t);
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(part[1],t+.014);
+    g.gain.exponentialRampToValueAtTime(.0001,t+part[2]);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+part[2]+.05);
+   });
+  });
+ }catch(e){}
+}
+document.addEventListener("click",function(e){
+ try{
+  if(window.__mainReady)return;/* 主脚本就绪后全部交给它，这里绝不抢 */
+  var el=e.target&&e.target.closest?e.target.closest("[data-act]"):null;
+  if(!el)return;
+  var act=el.getAttribute("data-act");
+  if(act==="sound-test"){fallbackHarp();return}
+  if(act==="fallback-reload"){try{location.reload()}catch(_e){}return}
+  if(act==="tab"&&el.getAttribute("data-v")==="home"){renderFallback();return}
+  if(act==="occ-tag"||act==="style-tag"){
+   var inp=document.getElementById(act==="occ-tag"?"today-occ":"today-style");
+   if(inp)inp.value=el.getAttribute("data-v")||"";
+   return;
+  }
+  /* 其余功能等主脚本：不假装成功，温和提示并给重新加载入口 */
+  var scr=document.getElementById("fallback-home");
+  if(scr&&!document.getElementById("fallback-note")){
+   var note=document.createElement("div");
+   note.id="fallback-note";note.className="note";note.style.margin="0 0 12px";
+   note.innerHTML='完整功能还在加载，稍等一下下 💗 一直不动就点这里重新加载。'
+    +' <button type="button" class="btn small primary" data-act="fallback-reload">重新加载 ♪</button>';
+   scr.insertBefore(note,scr.firstChild);
+   try{note.scrollIntoView({block:"start"})}catch(_e){}
+  }
+ }catch(err){}
+},true);
+})();
+</script>
 <script>
 "use strict";
 /* 小衣橱本地版：全部数据保存在本机浏览器 localStorage，不联网 */
@@ -858,6 +1054,7 @@ function gliss(notes,delay,step,vol,dur){
 }
 
 function playSound(name,cb){
+ try{
  if(!soundOn)return;
  var now=Date.now(),gap={pop:50,popHi:50,tab:80,tick:100,land:60,pick:120}[name]||0;
  if(gap&&lastSndAt[name]&&now-lastSndAt[name]<gap)return;
@@ -869,6 +1066,7 @@ function playSound(name,cb){
   ensureAudio();return;
  }
  scheduleSound(name);if(cb)cb();
+ }catch(e){try{if(cb)cb()}catch(_e){}}
 }
 function scheduleSound(name){
  if(name==="opening"||name==="openingSync"){
@@ -924,6 +1122,7 @@ function markAudioActivated(e){
  else if((e.type==="pointerdown"||e.type==="pointerup")&&e.pointerType&&e.pointerType!=="touch")audioActivated=true;
 }
 function firstGesture(e){
+ try{
  var now=Date.now(),t=e.target;
  var isToggle=!!(t&&t.closest&&t.closest('[data-act="sound-toggle"],[data-act="sound-test"]'));
  markAudioActivated(e);
@@ -969,6 +1168,7 @@ function firstGesture(e){
   setTimeout(enterHome,2200);/* 解锁实在失败也别把人卡在开屏：明确超时进主页 */
  }
  /* 开屏已自动结束才首次触摸：不补播整段，这次点击的竖琴小滑音照常响 */
+ }catch(err){}
 }
 /* 捕获阶段直接绑：touchstart 同步 ensureAudio+排队，pointerdown 与它去重，
    touchend/click 同步放行——微信、Safari、桌面都走同一条路 */
@@ -1043,7 +1243,7 @@ try{
 }catch(e){backupCorruptState();state=seedState()}
 try{state=sanitizeState(state)}catch(e){backupCorruptState();state=seedState()}
 
-function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v))?v:""}
+function safeImg(v){return (typeof v==="string"&&v.length<3000000&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v))?v:""}
 function safeId(v){return (typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v))?v:uid()}
 function safeStr(v,n){return typeof v==="string"?v.slice(0,n||200):""}
 function sanitizePlace(place,keys){
@@ -1078,6 +1278,7 @@ function sanitizeState(s){
  return out;
 }
 /* 旧版只预置了 5 件名字、没照片：第一次打开新版时把 9 件实物图补齐，之后删改都照她自己的来 */
+try{
 if(state.photoSeedV!==2){
  seedState().items.forEach(function(sd){
   var cur=null;
@@ -1089,13 +1290,17 @@ if(state.photoSeedV!==2){
  });
  state.photoSeedV=2;
 }
+}catch(e){/* 迁移出错绝不挡首页：数据照原样用，下面再兜底校验 */}
+if(!state||typeof state!=="object"||!Array.isArray(state.items)){try{state=seedState()}catch(e){state={items:[],outfits:[],calendar:{},reservations:[],trip:{},packing:{},specials:[],cold:0,photoSeedV:2}}}
+if(!Array.isArray(state.outfits))state.outfits=[];
+if(!state.calendar||typeof state.calendar!=="object"||Array.isArray(state.calendar))state.calendar={};
 /* 瘦身迁移: 旧版存进本机的预置衣服大图换成压缩版, 打开和保存都快很多 */
 try{state.items.forEach(function(it){if(SEED_PHOTOS[it.id]&&it.img&&it.img.length>30000)it.img=SEED_PHOTOS[it.id]})}catch(e){}
 function save(){
  try{localStorage.setItem(LS_KEY,JSON.stringify(state))}
  catch(e){try{toast("本机存储快满啦，先导出备份再删几张大图 🧸")}catch(_){}}
 }
-save();
+try{save()}catch(e){}
 function $(s,r){return (r||document).querySelector(s)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function itemById(id){return state.items.find(function(i){return i.id===id})}
@@ -1118,7 +1323,7 @@ function itemListHTML(items){
  }).join("")+'</div>';
 }
 var toastTimer,lastPointer={x:0,y:0};
-var reducedMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var reducedMotion=false;try{reducedMotion=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}catch(e){}
 function fxBurst(x,y,heart){
  return;/* 性能版关掉粒子特效 */
  if(reducedMotion)return;
@@ -2293,7 +2498,8 @@ function outfitCardHTML(items,idx,manualTemp){
 var view="home",sub="",canvasSeg="main",inspoSeg="search";
 var filterCat="全部",searchQ="",selectMode=false,picked={};
 var draft={id:"",name:"我的搭配",ids:[],keys:[],place:{},bg:"dot",layout:"center",sel:""};
-var searchResults=null,searchKw="",todayResults=null,todayCity="徐州",todayTemp=String(defaultTempForDate(todayCity).temp),searchTemp=String(defaultTempForDate().temp);
+var searchResults=null,searchKw="",todayResults=null,todayCity="徐州",todayTemp="1",searchTemp="1";
+try{todayTemp=String(defaultTempForDate(todayCity).temp);searchTemp=String(defaultTempForDate().temp)}catch(e){}
 var calCursor=new Date(); calCursor.setDate(1);
 var ICONS={
  home:'<path d="M4 10.6 12 3.4l8 7.2V19a2 2 0 0 1-2 2h-4.2v-6H9.2v6H6a2 2 0 0 1-2-2z"/>',
@@ -2371,11 +2577,69 @@ function viewHome(){
   +'<button data-act="sub" data-v="trip"><span class="qi" style="background:#e2f0fb">✈️</span>韩国旅行</button>'
   +'<button data-act="sub" data-v="calendar"><span class="qi" style="background:#e6f4e4">📅</span>穿搭日历</button>'
   +'</div>';
- out+=viewToday();
+ try{out+=viewToday()}catch(e){out+=safeTodayHTML()}
+ try{
  if(state.items.length){
    out+='<div class="sec-head"><h2>我的衣服</h2><button data-act="tab" data-v="wardrobe">全部 '+state.items.length+' 件 ›</button></div>'
      +'<div class="items">'+state.items.slice(0,6).map(function(it){return itemCardHTML(it,true)}).join("")+'</div>'
      +'<div class="sub" style="text-align:center;margin-top:9px">按住左上角 ⋮⋮ 直接拖，或长按衣服拖动换位置，松手自动保存 💗</div>';
+ }
+ }catch(e){}
+ return out;
+}
+/* 安全今日卡：天气/城市逻辑万一出错，搜索框和按钮照常在，绝不空白 */
+function safeTodayHTML(){
+ var t=(typeof todayTemp!=="undefined"&&todayTemp!=="")?todayTemp:"1";
+ var c=(typeof todayCity!=="undefined"&&todayCity)?todayCity:"徐州";
+ return '<div class="card"><h2>☀️ 今日穿什么</h2>'
+  +'<div class="note" style="margin-top:0">🌡️ 现在按 <b>'+esc(c)+' '+esc(t)+'℃</b> 搭配。城市不只三个，下面可以搜任意城市，温度也能手动改。</div>'
+  +'<label class="f">城市（可以搜索，不只三个）</label>'
+  +'<div class="searchbox"><input type="text" id="today-city-q" placeholder="输入城市名，如 南京 / 济州 / 东京" autocomplete="off">'
+  +'<button type="button" class="btn primary" data-act="city-search">🔍 搜城市</button></div>'
+  +'<div class="chips"><button type="button" class="chip" data-act="city-quick" data-v="徐州">📍 徐州</button>'
+  +'<button type="button" class="chip" data-act="city-quick" data-v="釜山">📍 釜山</button>'
+  +'<button type="button" class="chip" data-act="city-quick" data-v="首尔">📍 首尔</button></div>'
+  +'<div id="city-results"></div><div class="free-hint" id="city-msg"></div>'
+  +'<div class="weather-line" id="weather-line"></div>'
+  +'<div class="grid2"><div><label class="f">今天温度 ℃（可手动改）</label>'
+  +'<input type="number" id="today-temp" value="'+esc(t)+'" placeholder="例如 1"></div>'
+  +'<div><label class="f">温度来源</label><input type="text" value="季节默认温度" readonly aria-label="温度来源"></div></div>'
+  +'<label class="f">今天去哪（可以搜索/随便输入）</label>'
+  +'<input type="text" id="today-occ" placeholder="如 去迪士尼 / 见男朋友妈妈 / 咖啡厅" value="日常出门" autocomplete="off">'
+  +'<label class="f">风格（可以搜索/随便输入）</label>'
+  +'<input type="text" id="today-style" placeholder="如 芭蕾风 / 甜酷 / 法式 / 千金" value="粉色 miu系" autocomplete="off">'
+  +'<div class="bar"><button type="button" class="btn primary" id="gen-today-btn" data-act="gen-today">✨ 按 '+esc(t)+'℃ 帮我搭</button>'
+  +'<button type="button" class="btn" data-act="sound-test">🎵 试听竖琴</button></div></div>';
+}
+/* 安全完整首页：render 任何一段出错都落到这里，内容完整、按钮都在 */
+function safeHomeHTML(){
+ var items=(state&&Array.isArray(state.items))?state.items:[];
+ var outfits=(state&&Array.isArray(state.outfits))?state.outfits.length:0;
+ var now=new Date(),h=now.getHours();
+ var hi=h<6?"夜深啦":h<11?"早上好呀":h<14?"中午好呀":h<18?"下午好呀":"晚上好呀";
+ var wk=["日","一","二","三","四","五","六"][now.getDay()];
+ var out='<div class="greet"><div class="hi">'+hi+' 🧸</div>'
+  +'<div class="dt">'+now.getFullYear()+"年"+(now.getMonth()+1)+"月"+now.getDate()+"日 · 星期"+wk+"</div>"
+  +'<div class="stats"><span>👚 '+items.length+' 件衣服</span><span>👗 '+outfits+' 套搭配</span></div></div>'
+  +'<div class="quick">'
+  +'<button data-act="focus-paste"><span class="qi" style="background:#fde7ef">📋</span>粘贴加衣</button>'
+  +'<button data-act="upload"><span class="qi" style="background:#fdf0dc">🖼️</span>上传照片</button>'
+  +'<button data-act="sub" data-v="trip"><span class="qi" style="background:#e2f0fb">✈️</span>韩国旅行</button>'
+  +'<button data-act="sub" data-v="calendar"><span class="qi" style="background:#e6f4e4">📅</span>穿搭日历</button></div>'
+  +safeTodayHTML();
+ if(items.length){
+  out+='<div class="sec-head"><h2>我的衣服</h2><button data-act="tab" data-v="wardrobe">全部 '+items.length+' 件 ›</button></div>'
+   +'<div class="items">'+items.slice(0,6).map(function(it){
+      it=it||{};
+      return '<div class="item" data-act="item-open" data-id="'+esc(it.id||"")+'" role="button" tabindex="0" aria-label="'+esc(it.name||"衣服")+'">'
+       +'<div class="ph">'+(it.img?'<img draggable="false" loading="lazy" decoding="async" src="'+esc(it.img)+'" alt="'+esc(it.name||"")+'">'
+         :'<span class="thumb noimg-thumb" style="padding:8px 14px;border-radius:12px">无图</span>')+"</div>"
+       +'<div class="meta"><div class="nm">'+esc(it.name||"未命名衣服")+'</div><div class="tg">'
+       +esc(it.cat||"未分类")+" · "+esc(it.color||"")+" · "+esc(it.season||"")+" · "+esc(it.thick||"")+"</div></div></div>";
+     }).join("")+"</div>";
+ }else{
+  out+='<div class="sec-head"><h2>我的衣服</h2></div>'
+   +'<div class="empty">这里还没有衣服 🧸<br>复制一张衣服图按 Ctrl+V，或点上面「上传照片」加进来。</div>';
  }
  return out;
 }
@@ -2679,6 +2943,7 @@ function makeCutout(im){
  var out=tc.toDataURL("image/webp",0.75);return out.indexOf("data:image/webp")===0?out:tc.toDataURL("image/png");
 }
 function applyCutouts(){
+ try{
  document.querySelectorAll(".piece img.piece-img").forEach(function(img){
    var it=itemById(img.getAttribute("data-item"));
    var src=it?it.img:"";
@@ -2686,8 +2951,9 @@ function applyCutouts(){
    if(CUTOUT_DONE[src]){if(img.getAttribute("src")!==CUTOUT_DONE[src])img.src=CUTOUT_DONE[src];return}
    cutoutSrc(src).then(function(url){
      if(url&&img.isConnected)img.src=url;
-   });
+   }).catch(function(){});
  });
+ }catch(e){}
 }
 function pieceHTML(it,p,interactive,key){
  var kind=pieceKind(it);
@@ -2984,26 +3250,41 @@ function backupHTML(){
  return h;
 }
 function render(anim){
- renderChrome();
- var app=$("#app"),st=app.scrollTop,html="";
- if(sub==="trip")html=viewTrip();
- else if(sub==="reserve")html=reserveHTML();
- else if(sub==="calendar")html=calendarHTML();
- else if(sub==="checkup")html=checkupHTML();
- else if(sub==="backup")html=backupHTML();
- else if(view==="home")html=viewHome();
- else if(view==="wardrobe")html=viewWardrobe();
- else if(view==="canvas")html=viewCanvasScreen();
- else if(view==="inspo")html=viewInspo();
- else html=viewMine();
- app.innerHTML='<div class="screen">'+html+'</div>';
- if(anim){
-   app.scrollTop=0;
-   app.className="";
-   void app.offsetWidth;
-   app.className="anim-"+anim;
- }else app.scrollTop=st;
- setTimeout(applyCutouts,40);
+ /* 渲染绝不被任何一段拖垮：顶栏、页面、去底图各自隔离，
+    页面生成出错就落到安全完整首页，绝不只剩标题卡+空白 */
+ try{renderChrome()}catch(e){}
+ var app=$("#app");if(!app)return;
+ var st=0;try{st=app.scrollTop}catch(e){}
+ var html="";
+ try{
+  if(sub==="trip")html=viewTrip();
+  else if(sub==="reserve")html=reserveHTML();
+  else if(sub==="calendar")html=calendarHTML();
+  else if(sub==="checkup")html=checkupHTML();
+  else if(sub==="backup")html=backupHTML();
+  else if(view==="home")html=viewHome();
+  else if(view==="wardrobe")html=viewWardrobe();
+  else if(view==="canvas")html=viewCanvasScreen();
+  else if(view==="inspo")html=viewInspo();
+  else html=viewMine();
+ }catch(e){
+  try{html=safeHomeHTML()}catch(_e){
+   html='<div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">今天穿什么呢？</div></div>'
+    +'<div class="bar"><button class="btn primary" type="button" data-act="sound-test">🎵 试听竖琴</button></div>';
+  }
+ }
+ try{app.innerHTML='<div class="screen">'+html+'</div>'}catch(e){
+  try{app.innerHTML='<div class="screen">'+safeHomeHTML()+'</div>'}catch(_e){}
+ }
+ try{
+  if(anim){
+    app.scrollTop=0;
+    app.className="";
+    void app.offsetWidth;
+    app.className="anim-"+anim;
+  }else app.scrollTop=st;
+ }catch(e){}
+ try{setTimeout(function(){try{applyCutouts()}catch(e){}},40)}catch(e){}
 }
 var modalToken=0;
 function openModal(html){
@@ -3496,7 +3777,7 @@ document.addEventListener("click",function(e){
  if(["chip-pick","toggle-piece","res-pick","pack-toggle","cold","filter-cat","seg","cal-day"].indexOf(act)>=0)
    fxPop(e.clientX,e.clientY,act==="pack-toggle"||act==="toggle-piece"||act==="res-pick");
  if(act==="sound-toggle"){setSoundOn(!soundOn);render();toast(soundOn?"音效打开啦 ♪":"音效关掉啦，安安静静 🧸")}
- else if(act==="sound-test"){soundOn=true;try{localStorage.setItem(SOUND_KEY,"1")}catch(e){}openingPlayed=true;ensureAudio();playSound("test");toast("竖琴响啦 ♪ 没听到就关静音键、调大音量再点一次")}
+ else if(act==="sound-test"){try{soundOn=true;try{localStorage.setItem(SOUND_KEY,"1")}catch(e){}openingPlayed=true;audioActivated=true;ensureAudio();playSound("test")}catch(e){}try{toast("竖琴响啦 ♪ 没听到就关静音键、调大音量再点一次")}catch(e){}}
  else if(act==="tab")goTab(el.getAttribute("data-v"));
  else if(act==="sub")openSub(el.getAttribute("data-v"));
  else if(act==="back")goBack();
@@ -3852,8 +4133,8 @@ document.addEventListener("drop",function(e){
  e.preventDefault();
  if(e.dataTransfer&&e.dataTransfer.files.length)handleFiles(e.dataTransfer.files);
 });
-$("#file-input").addEventListener("change",function(e){handleFiles(e.target.files);e.target.value=""});
-$("#import-input").addEventListener("change",function(e){
+try{var __fi=$("#file-input");if(__fi)__fi.addEventListener("change",function(e){handleFiles(e.target.files);e.target.value=""})}catch(e){}
+try{var __ii=$("#import-input");if(__ii)__ii.addEventListener("change",function(e){
  var f=e.target.files[0];if(!f)return;
  var r=new FileReader();
  r.onload=function(){
@@ -3861,7 +4142,7 @@ $("#import-input").addEventListener("change",function(e){
    catch(err){toast("备份文件读不出来")}
  };
  r.readAsText(f);e.target.value="";
-});
+})}catch(e){}
 document.addEventListener("change",function(e){
  if(e.target.id==="today-temp"&&e.target.value!==""){
   todayTemp=e.target.value;
@@ -4380,12 +4661,13 @@ document.addEventListener("pointerdown",popGesture,{passive:true});
 /* ---------- 启动：主页先渲染好在开屏下面，开篇约2.5秒，轻点任意处跳过 ----------
    天气联网是异步的（6.5秒超时、失败用内置温度），永远不阻塞进主页；
    渲染/天气/音效各自隔离，任何一个出错主页都照常在。 */
-if(window.__markAppReady)window.__markAppReady();
-try{render()}catch(e){
+try{render();window.__mainReady=true}catch(e){
+ /* 主渲染万一出错：安全完整首页顶上（按钮走主脚本动作），绝不空白 */
  try{renderChrome()}catch(_e){}
- var __app=$("#app");
- if(__app&&__app.querySelector(".greet")===null)__app.innerHTML='<div class="screen"><div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">已经进来啦，点下面按钮刷新一下就好，你的衣服都还在本机。</div></div><div class="bar"><button class="btn primary" type="button" onclick="location.reload()">重新加载 ♪</button></div></div>';
+ try{var __app=$("#app");if(__app)__app.innerHTML='<div class="screen">'+safeHomeHTML()+'</div>';window.__mainReady=true}
+ catch(_e2){try{if(window.__renderFallbackHome)window.__renderFallbackHome()}catch(_e3){}}
 }
+if(window.__markAppReady)window.__markAppReady();
 setTimeout(function(){try{var c=builtinCity(todayCity);if(c)refreshCityWeather(c,true)}catch(e){}},1400);
 var splashTimer,splashDone=false;
 function finishSplash(force){
