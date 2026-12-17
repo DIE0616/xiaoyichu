@@ -17,6 +17,11 @@
 /* 防白屏第一层：不依赖主样式表，HTML一到就先是粉色波点，绝不白屏 */
 html,body{background:#f9c9da!important;background-image:radial-gradient(#fff 13px,transparent 14px)!important;background-size:74px 74px!important}
 html.standalone #splash{display:none!important}
+/* 启动零卡顿：不存在全屏加载覆盖层；开屏只是装饰，不挡主页、不吃点击，
+   且 CSS 自己在1.9秒后消失（JS全挂也一样），随后 JS 把节点 remove 掉 */
+#boot,#boot-error{display:none!important}
+#splash{pointer-events:none!important;animation:spKill .01s linear 1.9s forwards}
+@keyframes spKill{to{opacity:0;visibility:hidden;pointer-events:none}}
 #boot{position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:24px}
 #boot .boot-name{font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em}
 #boot .boot-sub{font-size:14px;font-weight:700;color:#c94f78}
@@ -28,8 +33,9 @@ html.standalone #splash{display:none!important}
 #boot-error button:active{transform:scale(.95)}
 </style>
 <script>
-/* 防白屏保险丝：主脚本之前独立运行。桌面(standalone)模式跳过开屏直接主页；
-   3秒主界面没出来就藏开屏、亮粉色加载页+重新加载；主脚本报错也不白屏。 */
+/* 启动保险丝（独立于主脚本）：只做一件事——按时把开屏/旧加载层 remove 掉。
+   绝不创建任何覆盖层：慢网、脚本报错、天气接口挂起都挡不住进主页。
+   主界面默认可见，开屏最多1.9秒且不吃点击，轻点任意处立即消失。 */
 (function(){
 "use strict";
 var standalone=false;
@@ -37,44 +43,40 @@ try{standalone=window.navigator.standalone===true||(window.matchMedia&&window.ma
 window.__standalone=standalone;
 if(standalone&&document.documentElement)document.documentElement.classList.add("standalone");
 window.__appReady=false;
-function showOverlay(msg){
- try{
-  if(window.__appReady)return;
-  var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.display="none";sp.style.pointerEvents="none"}
-  var old=document.getElementById("boot-error");if(old){var m=old.querySelector(".be-msg");if(m&&msg)m.textContent=msg;return}
-  if(!document.body){document.addEventListener("DOMContentLoaded",function(){showOverlay(msg)});return}
-  var d=document.createElement("div");d.id="boot-error";
-  d.innerHTML='<div class="be-name">小衣橱</div><div class="be-msg"></div><button type="button">重新加载 ♪</button>';
-  d.querySelector(".be-msg").textContent=msg||"加载有点慢，再等一下下，或者点下面重新加载。";
-  d.querySelector("button").addEventListener("click",function(){
-   try{window.location.replace(window.location.pathname+"?fresh="+Date.now())}
-   catch(e){window.location.reload()}
-  });
-  document.body.appendChild(d);
- }catch(e){}
-}
-window.__bootOverlay=showOverlay;
+var t0=Date.now(),DEADLINE=t0+1900,splashTap=false;
+function kill(id){var el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);return !!el}
+function killOverlays(){kill("boot");kill("boot-error")}
+function killSplash(){return kill("splash")}
+window.__bootOverlay=function(){killOverlays()};/* 旧接口保留：只清覆盖层，永不新建 */
 window.__markAppReady=function(){
- window.__appReady=true;
- try{
-  var b=document.getElementById("boot");if(b&&b.parentNode)b.parentNode.removeChild(b);
-  var e=document.getElementById("boot-error");if(e&&e.parentNode)e.parentNode.removeChild(e);
-  if(standalone){var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.display="none";sp.style.pointerEvents="none"}}
- }catch(err){}
+ window.__appReady=true;killOverlays();
+ if(standalone)killSplash();
 };
+/* 任何错误都只清覆盖层进主页，绝不弹全屏提示挡人 */
 window.addEventListener("error",function(e){
- if(window.__appReady)return;
  if(e&&e.target&&e.target!==window&&e.target!==document)return;
- showOverlay("刚才加载时出了点小问题，点下面重新加载就好啦，你的衣服都还在本机。");
+ killOverlays();killSplash();
 },true);
-window.addEventListener("unhandledrejection",function(){
- if(!window.__appReady)showOverlay("刚才加载时出了点小问题，点下面重新加载就好啦，你的衣服都还在本机。");
-});
-setTimeout(function(){
- if(window.__appReady)return;
- var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.pointerEvents="none"}
- showOverlay("小衣橱加载中…网络有点慢，再等一下下；一直不动就点下面重新加载。");
-},3000);
+window.addEventListener("unhandledrejection",function(){killOverlays()});
+/* 轻点任意处立即进主页；这次点击只用来进主页，不误触主页按钮（桌面模式开屏已跳过，不拦） */
+document.addEventListener("pointerdown",function(){
+ if(standalone)return;
+ if(document.getElementById("splash")){splashTap=true;killSplash()}
+},true);
+document.addEventListener("click",function(e){
+ if(!splashTap)return;splashTap=false;
+ e.stopPropagation();e.preventDefault();
+},true);
+/* 独立定时器强制 remove（不是 hide）：慢网时开屏节点可能晚到，轮询到它出现且过时限就删；
+   桌面模式一出现就删。主脚本来不来、报不报错，都不影响这条。 */
+var ticks=0;
+var iv=setInterval(function(){
+ ticks++;killOverlays();
+ var sp=document.getElementById("splash");
+ if(sp&&(standalone||Date.now()>=DEADLINE))killSplash();
+ if((document.readyState!=="loading"&&!document.getElementById("splash"))||ticks>600)clearInterval(iv);
+},200);
+setTimeout(function(){killOverlays();killSplash()},2000);
 /* 不用 service worker 缓存旧版：万一以前注册过，注销并清掉它的缓存 */
 try{
  if("serviceWorker" in navigator&&navigator.serviceWorker.getRegistrations){
@@ -494,20 +496,20 @@ hr.sep{border:0;border-top:1.5px dashed var(--line);margin:16px 0}
 animation:spDotIn .9s cubic-bezier(.34,1.56,.64,1) forwards}
 @keyframes spDotIn{0%{opacity:0;transform:scale(.2) translateY(14px)}60%{opacity:.95}100%{opacity:.9;transform:scale(1) translateY(0)}}
 #splash .sp-wardrobe{width:172px;height:172px;filter:drop-shadow(0 16px 28px rgba(160,50,90,.30));
-animation:spWardrobe 1.35s cubic-bezier(.34,1.4,.64,1) .25s both}
+animation:spWardrobe .9s cubic-bezier(.34,1.4,.64,1) .08s both}
 @keyframes spWardrobe{0%{opacity:0;transform:scale(.78) translateY(16px)}55%{opacity:1;transform:scale(1.04) translateY(-3px)}100%{opacity:1;transform:scale(1) translateY(0)}}
-#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL .9s cubic-bezier(.45,.05,.25,1) .85s both}
-#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR .9s cubic-bezier(.45,.05,.25,1) .85s both}
+#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL .6s cubic-bezier(.45,.05,.25,1) .45s both}
+#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR .6s cubic-bezier(.45,.05,.25,1) .45s both}
 @keyframes spDoorL{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(-2deg)}}
 @keyframes spDoorR{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(2deg)}}
-#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .7s ease 1.15s both,spSway 1s ease-in-out 1.65s 1}
+#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .5s ease .65s both,spSway .7s ease-in-out 1.05s 1}
 @keyframes spDressIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes spSway{0%,100%{transform:rotate(0)}25%{transform:rotate(-3.2deg)}55%{transform:rotate(2.6deg)}80%{transform:rotate(-1.2deg)}}
-#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .6s cubic-bezier(.34,1.8,.64,1) 1.8s both}
+#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .45s cubic-bezier(.34,1.8,.64,1) 1.0s both}
 @keyframes spBow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-#splash .splash-name{animation:spName .8s cubic-bezier(.22,1,.36,1) 1.95s both}
+#splash .splash-name{animation:spName .55s cubic-bezier(.22,1,.36,1) 1.05s both}
 @keyframes spName{from{opacity:0;transform:translateY(18px);letter-spacing:.42em}to{opacity:1;transform:none;letter-spacing:.22em}}
-#splash .splash-sub{animation:spFadeUp .6s ease 2.25s both}
+#splash .splash-sub{animation:spFadeUp .45s ease 1.3s both}
 #splash .splash-skip{margin-top:26px;font-size:13.5px;color:#b23a5e;background:rgba(255,255,255,.9);
 border-radius:999px;padding:10px 22px;font-weight:800;box-shadow:0 6px 18px rgba(160,50,90,.22);
 animation:spFadeUp .6s ease .35s both,spHintPulse 1.8s ease-in-out 1.2s infinite}
@@ -656,15 +658,10 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 </style>
 </head>
 <body style="background:#f9c9da;margin:0">
-<div id="boot" style="position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px">
-<div class="boot-name" style="font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em">小衣橱</div>
-<div class="boot-sub" style="font-size:14px;font-weight:700;color:#c94f78">小衣橱加载中…</div>
-<div class="boot-hint" style="font-size:12.5px;color:#d16a8f">马上就好，轻点一下有竖琴 ♪</div>
-</div>
 <div id="phone">
-<header id="appbar"></header>
-<main id="app"></main>
-<nav id="tabs" aria-label="主导航"></nav>
+<header id="appbar"><div class="brand"><div><div class="t">小衣橱</div><div class="s">今天穿什么呢</div></div></div></header>
+<main id="app"><div class="screen"><div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">今天穿什么呢？</div></div></div></main>
+<nav id="tabs" aria-label="主导航"><button class="on" type="button">首页</button><button type="button">服装</button><button type="button">搭配</button><button type="button">灵感</button><button type="button">我的</button></nav>
 </div>
 <div id="splash" aria-hidden="true" title="轻点进入">
 <span class="sp-dot" style="left:8%;top:10%;width:26px;height:26px;animation-delay:.05s"></span>
@@ -708,11 +705,9 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 <div class="splash-sub">WARDROBE</div>
 <div class="splash-skip">轻点进入 ♪</div>
 </div>
-<script>/* 开屏保险丝：不依赖主脚本，最多3.5秒必进主页，轻点任意处立即消失，绝不卡住 */
-(function(){var sp=document.getElementById("splash");if(!sp)return;
-function go(){sp.classList.add("done");sp.style.pointerEvents="none"}
-setTimeout(go,3500);
-sp.addEventListener("pointerdown",go);sp.addEventListener("touchstart",go,{passive:true});sp.addEventListener("click",go);
+<script>/* 开屏保险丝：不依赖主脚本，最多1.9秒把开屏节点 remove 掉；开屏不吃点击，主页一直在下面 */
+(function(){function go(){var sp=document.getElementById("splash");if(sp&&sp.parentNode)sp.parentNode.removeChild(sp)}
+setTimeout(go,window.__standalone?60:1900);
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 document.addEventListener("dblclick",function(e){e.preventDefault()});})();</script>
 <div id="modal-root"></div>
@@ -3351,12 +3346,7 @@ function downloadSelf(){
  var tst=clone.querySelector("#toast");if(tst){tst.className="";tst.textContent=""}
  clone.classList.remove("standalone");clone.removeAttribute("style");
  var be=clone.querySelector("#boot-error");if(be)be.remove();
- if(!clone.querySelector("#boot")){
-  var boot=document.createElement("div");boot.id="boot";
-  boot.setAttribute("style","position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;text-align:center;padding:24px");
-  boot.innerHTML='<div style="font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em">小衣橱</div><div style="font-size:14px;font-weight:700;color:#c94f78">小衣橱加载中\u2026</div>';
-  var cb=clone.querySelector("body");if(cb)cb.insertBefore(boot,cb.firstChild);
- }
+ var bt=clone.querySelector("#boot");if(bt)bt.remove();/* 下载版同样零卡顿：没有加载覆盖层，打开直接主页 */
  var fxr=clone.querySelector("#fx-root");if(fxr)fxr.innerHTML="";
  clone.querySelectorAll(".fx-ripple,.fx-mini").forEach(function(n){n.remove()});
  var seed=document.createElement("script");
@@ -4252,24 +4242,24 @@ document.addEventListener("pointerdown",function(e){
    (function(n){setTimeout(function(){n.remove()},640)})(m);
  }
 },{passive:true});
-/* ---------- 启动页：最多3秒自动进主页，轻点任意处立即进（同时解锁竖琴），绝不卡住 ---------- */
-render("fade");
+/* ---------- 启动：主页先渲染，开屏只是≤1.8秒的装饰且不挡点击 ----------
+   天气联网是异步的（6.5秒超时、失败用内置温度），永远不阻塞进主页；
+   渲染/天气/音效各自隔离，任何一个出错主页都照常在。 */
+if(window.__markAppReady)window.__markAppReady();
+try{render("fade")}catch(e){
+ try{renderChrome()}catch(_e){}
+ var __app=$("#app");
+ if(__app&&__app.querySelector(".greet")===null)__app.innerHTML='<div class="screen"><div class="greet"><div class="hi">小衣橱 🧸</div><div class="dt">已经进来啦，点下面按钮刷新一下就好，你的衣服都还在本机。</div></div><div class="bar"><button class="btn primary" type="button" onclick="location.reload()">重新加载 ♪</button></div></div>';
+}
 try{var __initCity=builtinCity(todayCity);if(__initCity)refreshCityWeather(__initCity,true)}catch(e){}
-tryAutoplayOpening();
+try{tryAutoplayOpening()}catch(e){}
 var splashTimer,splashDone=false;
 function finishSplash(){
  clearTimeout(splashTimer);
- var sp=$("#splash");if(sp){sp.classList.add("done");sp.style.pointerEvents="none"}
- if(!splashDone){splashDone=true;tabPop=true;renderChrome();tabPop=false}
+ var sp=$("#splash");if(sp&&sp.parentNode)sp.parentNode.removeChild(sp);
+ if(!splashDone){splashDone=true;try{tabPop=true;renderChrome();tabPop=false}catch(e){}}
 }
-var splashEl=$("#splash");
-if(splashEl){
- splashEl.addEventListener("pointerdown",finishSplash);
- splashEl.addEventListener("touchstart",finishSplash,{passive:true});
- splashEl.addEventListener("click",finishSplash);
-}
-splashTimer=setTimeout(finishSplash,(reducedMotion||window.__standalone)?60:3000);
-if(window.__markAppReady)window.__markAppReady();
+splashTimer=setTimeout(finishSplash,(reducedMotion||window.__standalone)?60:1800);
 </script>
 </body>
 </html>
