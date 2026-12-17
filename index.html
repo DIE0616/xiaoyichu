@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -55,7 +55,7 @@ if(choice!=="wardrobe")apply(choice,false);
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--pink:#e86a92;--deep:#c94f78;--soft:#fdeef3;--soft2:#f9d3df;--ink:#5b3542;--muted:#a37a89;--line:#f4d3de;--card:#ffffff;--red:#e23b4e;--gold:#c99a3c;--bg:#fdf1f5}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--ink);
 background:#f9d3df;background-image:radial-gradient(#fff 3px,transparent 3.6px),radial-gradient(#f6b8cd 2.4px,transparent 3px);background-size:44px 44px,44px 44px;background-position:0 0,22px 22px;
 touch-action:manipulation;overscroll-behavior:none;-webkit-text-size-adjust:100%}
@@ -405,28 +405,28 @@ hr.sep{border:0;border-top:1.5px dashed var(--line);margin:16px 0}
 /* ---- 启动页慢动画（约4秒，与梦幻竖琴滑音同表同步） ----
    0.05s 波点逐个冒出 → 0.25s 衣橱弹出 → 1.40s 柜门打开 → 1.80s 裙子浮现
    → 2.50s 裙摆轻摆 → 2.65s 蝴蝶结弹出 → 2.85s 标题 → 3.30s 副标题 → 4.30s 淡出 */
-#splash{cursor:pointer;transition:opacity .55s ease,visibility .55s}
+#splash{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .4s ease,visibility .4s}
 #splash .sp-dot{position:absolute;border-radius:50%;background:#fff;opacity:0;pointer-events:none;
 animation:spDotIn .9s cubic-bezier(.34,1.56,.64,1) forwards}
 @keyframes spDotIn{0%{opacity:0;transform:scale(.2) translateY(14px)}60%{opacity:.95}100%{opacity:.9;transform:scale(1) translateY(0)}}
 #splash .sp-wardrobe{width:172px;height:172px;filter:drop-shadow(0 16px 28px rgba(160,50,90,.30));
 animation:spWardrobe 1.35s cubic-bezier(.34,1.4,.64,1) .25s both}
 @keyframes spWardrobe{0%{opacity:0;transform:scale(.78) translateY(16px)}55%{opacity:1;transform:scale(1.04) translateY(-3px)}100%{opacity:1;transform:scale(1) translateY(0)}}
-#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL 1.15s cubic-bezier(.45,.05,.25,1) 1.4s both}
-#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR 1.15s cubic-bezier(.45,.05,.25,1) 1.4s both}
+#splash .sp-door-l{transform-box:view-box;transform-origin:64px 100px;animation:spDoorL .9s cubic-bezier(.45,.05,.25,1) .85s both}
+#splash .sp-door-r{transform-box:view-box;transform-origin:136px 100px;animation:spDoorR .9s cubic-bezier(.45,.05,.25,1) .85s both}
 @keyframes spDoorL{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(-2deg)}}
 @keyframes spDoorR{from{transform:scaleX(1)}to{transform:scaleX(.14) skewY(2deg)}}
-#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .85s ease 1.8s both,spSway 1.35s ease-in-out 2.5s 1}
+#splash .sp-dress{transform-box:view-box;transform-origin:100px 66px;animation:spDressIn .7s ease 1.15s both,spSway 1s ease-in-out 1.65s 1}
 @keyframes spDressIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes spSway{0%,100%{transform:rotate(0)}25%{transform:rotate(-3.2deg)}55%{transform:rotate(2.6deg)}80%{transform:rotate(-1.2deg)}}
-#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .7s cubic-bezier(.34,1.8,.64,1) 2.65s both}
+#splash .sp-bow{transform-box:view-box;transform-origin:100px 95px;animation:spBow .6s cubic-bezier(.34,1.8,.64,1) 1.8s both}
 @keyframes spBow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-#splash .splash-name{animation:spName .95s cubic-bezier(.22,1,.36,1) 2.85s both}
+#splash .splash-name{animation:spName .8s cubic-bezier(.22,1,.36,1) 1.95s both}
 @keyframes spName{from{opacity:0;transform:translateY(18px);letter-spacing:.42em}to{opacity:1;transform:none;letter-spacing:.22em}}
-#splash .splash-sub{animation:spFadeUp .7s ease 3.3s both}
+#splash .splash-sub{animation:spFadeUp .6s ease 2.25s both}
 #splash .splash-skip{margin-top:26px;font-size:13.5px;color:#b23a5e;background:rgba(255,255,255,.9);
 border-radius:999px;padding:10px 22px;font-weight:800;box-shadow:0 6px 18px rgba(160,50,90,.22);
-animation:spFadeUp .7s ease .4s both,spHintPulse 1.8s ease-in-out 1.7s infinite}
+animation:spFadeUp .6s ease .35s both,spHintPulse 1.8s ease-in-out 1.2s infinite}
 @keyframes spHintPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 #splash.replay *,#splash.replay{animation:none!important}
 @keyframes spFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -577,7 +577,7 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 <main id="app"></main>
 <nav id="tabs" aria-label="主导航"></nav>
 </div>
-<div id="splash" aria-hidden="true" title="轻点跳过">
+<div id="splash" aria-hidden="true" title="轻点进入">
 <span class="sp-dot" style="left:8%;top:10%;width:26px;height:26px;animation-delay:.05s"></span>
 <span class="sp-dot" style="left:82%;top:8%;width:18px;height:18px;animation-delay:.2s"></span>
 <span class="sp-dot" style="left:16%;top:30%;width:14px;height:14px;animation-delay:.35s"></span>
@@ -617,8 +617,15 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 </svg>
 <div class="splash-name">小衣橱</div>
 <div class="splash-sub">WARDROBE</div>
-<div class="splash-skip">轻点屏幕进入 · 有梦幻竖琴音效 ♪</div>
+<div class="splash-skip">轻点进入 ♪</div>
 </div>
+<script>/* 开屏保险丝：不依赖主脚本，最多3.5秒必进主页，轻点任意处立即消失，绝不卡住 */
+(function(){var sp=document.getElementById("splash");if(!sp)return;
+function go(){sp.classList.add("done");sp.style.pointerEvents="none"}
+setTimeout(go,3500);
+sp.addEventListener("pointerdown",go);sp.addEventListener("touchstart",go,{passive:true});sp.addEventListener("click",go);
+document.addEventListener("gesturestart",function(e){e.preventDefault()});
+document.addEventListener("dblclick",function(e){e.preventDefault()});})();</script>
 <div id="modal-root"></div>
 <div id="toast"></div>
 <div id="fx-root" aria-hidden="true"></div>
@@ -708,10 +715,10 @@ function playSound(name){
      先一串上行滑音 392→1568（每音间隔0.09秒），
      随后旋律 784（柜门打开1.40s）→988（裙子浮现1.80s）→880（裙摆轻摆2.50s）
      →1175（标题出现2.85s），副标题3.30s再轻轻滑一小串收尾 */
-  gliss([392,494,587,784,988,1175,1568],.05,.09,.036,1.9);
-  harp(784,1.4,.05,1.9);harp(988,1.8,.05,1.9);
-  harp(880,2.5,.046,1.9);harp(1175,2.85,.048,2.1);
-  gliss([988,1175,1568],3.3,.09,.026,1.8);
+  gliss([392,494,587,784,988,1175,1568],.02,.08,.04,1.9);
+  harp(784,.85,.05,1.9);harp(988,1.15,.05,1.9);
+  harp(880,1.65,.046,1.9);harp(1175,1.95,.048,2.1);
+  gliss([988,1175,1568],2.25,.08,.028,1.8);
  }else if(name==="pop"){gliss([587,784],0,.045,.042,1.1)} /* 点击：两根弦小滑音 */
  else if(name==="popHi"){gliss([784,988],0,.045,.04,1.1)}
  else if(name==="tab"){gliss([659,784,988],0,.055,.042,1.3)} /* 切页：三根弦滑上去 */
@@ -746,38 +753,22 @@ function restartSplashAnim(){
  var sp=document.querySelector("#splash");if(!sp)return;
  sp.classList.add("replay");void sp.offsetWidth;sp.classList.remove("replay");
  var hint=sp.querySelector(".splash-skip");
- if(hint)hint.textContent="♪ 梦幻竖琴滑起来啦 · 再轻点进入";
+ if(hint)hint.textContent="轻点进入 ♪";
 }
 function firstGesture(e){
  var t=e.target;
  var isToggle=!!(t&&t.closest&&t.closest('[data-act="sound-toggle"]'));
- if(soundOn||isToggle)ensureAudio();/* 每次按下：若被系统挂起，立即唤醒 */
+ if(soundOn||isToggle)ensureAudio();/* 每次按下立即 resume，防系统挂起后没声 */
  if(isToggle){openingPlayed=true;return}
  if(openingPlayed||!soundOn)return;
  openingPlayed=true;
  if(splashVisible()){
-  /* 首次轻点开屏：等音频真正解锁（resume 完成）后，动画与音效同一瞬间重播，
-     不让动画先跑、音效慢半拍跟不上 */
-  splashReplayAt=Date.now();
-  suppressPopUntil=Date.now()+400;
-  if(typeof extendSplash==="function")extendSplash();
-  var started=false;
-  var startOpening=function(){
-   if(started)return;started=true;
-   if(!splashVisible())return;
-   splashReplayAt=Date.now();
-   restartSplashAnim();
-   playSound("openingSync");
-   if(typeof extendSplash==="function")extendSplash();
-  };
-  var ctx=audioCtx;
-  if(ctx&&ctx.state!=="running"&&ctx.resume){
-   var pr=null;try{pr=ctx.resume()}catch(e){}
-   if(pr&&pr.then){pr.then(startOpening,startOpening);setTimeout(startOpening,450)}
-   else startOpening();
-  }else startOpening();
+  /* 轻点开屏：立刻解锁并播梦幻竖琴，同时开屏马上消失进主页，不等重播、不延长 */
+  suppressPopUntil=Date.now()+500;
+  playSound("openingSync");
+  if(typeof finishSplash==="function")finishSplash();
  }
- /* 开屏已结束才首次触摸：不补播整段开场，这次点击音立即响 */
+ /* 开屏已自动结束才首次触摸：不补播整段，这次点击的竖琴小滑音照常响 */
 }
 document.addEventListener("pointerdown",firstGesture,true);
 document.addEventListener("touchstart",firstGesture,{capture:true,passive:true});
@@ -788,9 +779,9 @@ function tryAutoplayOpening(){
  /* 浏览器允许自动播放就与动画同步响；不允许则等首次轻点重播，不硬等 */
  if(ctx.state==="running"&&splashVisible()){
   openingPlayed=true;suppressPopUntil=Date.now()+400;
-  restartSplashAnim();playSound("openingSync");/* 动画与音效同帧起步 */
+  playSound("openingSync");
   var hint=document.querySelector("#splash .splash-skip");
-  if(hint)hint.textContent="♪ 梦幻竖琴滑起来啦 · 轻点进入";
+  if(hint)hint.textContent="轻点进入 ♪";
  }
 }
 tryAutoplayOpening();
@@ -1887,7 +1878,7 @@ function viewMine(){
   +'<button class="mrow" data-act="home-screen"><span class="mi" style="background:#fde7ef">📱</span>'
   +'<span class="mt">桌面图标 · 怎么改<div class="ms">选图标样式，删旧图标重新添加到主屏幕</div></span><span class="chev">'+icon("chev")+'</span></button>'
   +'<button class="mrow" data-act="sound-toggle" aria-pressed="'+soundOn+'"><span class="mi" style="background:#fde7ef">'+(soundOn?"🔔":"🔕")+'</span>'
-  +'<span class="mt">可爱音效<div class="ms">'+(soundOn?"开着：轻点开屏、点击、保存都有声音；听不到检查手机静音键":"关着：点这里打开梦幻竖琴音效")+'</div></span>'
+  +'<span class="mt">可爱音效<div class="ms">'+(soundOn?"开着：点开屏进入、点击、保存都有梦幻竖琴声；听不到检查手机静音键":"关着：点这里打开梦幻竖琴音效")+'</div></span>'
   +'<span class="switch'+(soundOn?" on":"")+'" aria-hidden="true"><i></i></span></button>'
   +'</div>'
   +'<div class="note">小提示：按住衣服左上角的 ⋮⋮ 立刻就能拖，或长按衣服再拖，自己排位置，松手自动保存、刷新不丢；长按不动再松手，会弹出操作菜单（查看、编辑、加入搭配、删除）。电脑上按住鼠标拖也可以。</div>';
@@ -2921,7 +2912,7 @@ function downloadSelf(){
  var ab=clone.querySelector("#appbar");if(ab)ab.innerHTML="";
  var tb=clone.querySelector("#tabs");if(tb)tb.innerHTML="";
  var sp=clone.querySelector("#splash");if(sp){sp.classList.remove("done");sp.classList.remove("replay");sp.removeAttribute("style");
-  var sk=sp.querySelector(".splash-skip");if(sk)sk.textContent="轻点屏幕进入 · 有梦幻竖琴音效 ♪"}
+  var sk=sp.querySelector(".splash-skip");if(sk)sk.textContent="轻点进入 ♪"}
  var tst=clone.querySelector("#toast");if(tst){tst.className="";tst.textContent=""}
  var fxr=clone.querySelector("#fx-root");if(fxr)fxr.innerHTML="";
  clone.querySelectorAll(".fx-ripple,.fx-mini").forEach(function(n){n.remove()});
@@ -3790,29 +3781,22 @@ document.addEventListener("pointerdown",function(e){
    (function(n){setTimeout(function(){n.remove()},640)})(m);
  }
 },{passive:true});
-/* ---------- 启动页：约4秒慢动画（4.3秒淡出），轻点跳过 ---------- */
+/* ---------- 启动页：最多3秒自动进主页，轻点任意处立即进（同时解锁竖琴），绝不卡住 ---------- */
 render("fade");
 tryAutoplayOpening();
 var splashTimer,splashDone=false;
 function finishSplash(){
  clearTimeout(splashTimer);
- var sp=$("#splash");if(sp)sp.classList.add("done");
+ var sp=$("#splash");if(sp){sp.classList.add("done");sp.style.pointerEvents="none"}
  if(!splashDone){splashDone=true;tabPop=true;renderChrome();tabPop=false}
 }
-function extendSplash(){/* 首次轻点重播动画+音效，给足一整遍时间 */
- clearTimeout(splashTimer);
- splashTimer=setTimeout(finishSplash,reducedMotion?400:4300);
+var splashEl=$("#splash");
+if(splashEl){
+ splashEl.addEventListener("pointerdown",finishSplash);
+ splashEl.addEventListener("touchstart",finishSplash,{passive:true});
+ splashEl.addEventListener("click",finishSplash);
 }
-$("#splash").addEventListener("pointerdown",function(){
- /* 首次轻点是解锁声音并同步重播，不跳过；之后再轻点按下即进入，不等 click */
- if(!soundOn||openingPlayed&&(!splashReplayAt||Date.now()-splashReplayAt>650))finishSplash();
-});
-$("#splash").addEventListener("click",function(){
- if(splashReplayAt&&Date.now()-splashReplayAt<650)return;
- finishSplash();
-});
-splashTimer=setTimeout(finishSplash,reducedMotion?150:4300);
-
+splashTimer=setTimeout(finishSplash,reducedMotion?150:3000);
 </script>
 </body>
 </html>
