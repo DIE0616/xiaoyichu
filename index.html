@@ -1,15 +1,91 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="background:#f9c9da">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-title" content="小衣橱">
 <meta name="theme-color" content="#f7c8d8">
 <title>小衣橱 · 本地版</title>
+<style>
+/* 防白屏第一层：不依赖主样式表，HTML一到就先是粉色波点，绝不白屏 */
+html,body{background:#f9c9da!important;background-image:radial-gradient(#fff 13px,transparent 14px)!important;background-size:74px 74px!important}
+html.standalone #splash{display:none!important}
+#boot{position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:24px}
+#boot .boot-name{font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em}
+#boot .boot-sub{font-size:14px;font-weight:700;color:#c94f78}
+#boot .boot-hint{font-size:12.5px;color:#d16a8f}
+#boot-error{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:28px}
+#boot-error .be-name{font-size:26px;font-weight:800;letter-spacing:.18em;text-indent:.18em}
+#boot-error .be-msg{font-size:14.5px;line-height:1.7;color:#8a4258;max-width:320px}
+#boot-error button{border:0;border-radius:999px;background:#e86a92;color:#fff;font-size:16px;font-weight:800;padding:14px 34px;min-height:52px;box-shadow:0 8px 20px rgba(201,79,120,.35);font-family:inherit}
+#boot-error button:active{transform:scale(.95)}
+</style>
+<script>
+/* 防白屏保险丝：主脚本之前独立运行。桌面(standalone)模式跳过开屏直接主页；
+   3秒主界面没出来就藏开屏、亮粉色加载页+重新加载；主脚本报错也不白屏。 */
+(function(){
+"use strict";
+var standalone=false;
+try{standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)}catch(e){}
+window.__standalone=standalone;
+if(standalone&&document.documentElement)document.documentElement.classList.add("standalone");
+window.__appReady=false;
+function showOverlay(msg){
+ try{
+  if(window.__appReady)return;
+  var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.display="none";sp.style.pointerEvents="none"}
+  var old=document.getElementById("boot-error");if(old){var m=old.querySelector(".be-msg");if(m&&msg)m.textContent=msg;return}
+  if(!document.body){document.addEventListener("DOMContentLoaded",function(){showOverlay(msg)});return}
+  var d=document.createElement("div");d.id="boot-error";
+  d.innerHTML='<div class="be-name">小衣橱</div><div class="be-msg"></div><button type="button">重新加载 ♪</button>';
+  d.querySelector(".be-msg").textContent=msg||"加载有点慢，再等一下下，或者点下面重新加载。";
+  d.querySelector("button").addEventListener("click",function(){
+   try{window.location.replace(window.location.pathname+"?fresh="+Date.now())}
+   catch(e){window.location.reload()}
+  });
+  document.body.appendChild(d);
+ }catch(e){}
+}
+window.__bootOverlay=showOverlay;
+window.__markAppReady=function(){
+ window.__appReady=true;
+ try{
+  var b=document.getElementById("boot");if(b&&b.parentNode)b.parentNode.removeChild(b);
+  var e=document.getElementById("boot-error");if(e&&e.parentNode)e.parentNode.removeChild(e);
+  if(standalone){var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.display="none";sp.style.pointerEvents="none"}}
+ }catch(err){}
+};
+window.addEventListener("error",function(e){
+ if(window.__appReady)return;
+ if(e&&e.target&&e.target!==window&&e.target!==document)return;
+ showOverlay("刚才加载时出了点小问题，点下面重新加载就好啦，你的衣服都还在本机。");
+},true);
+window.addEventListener("unhandledrejection",function(){
+ if(!window.__appReady)showOverlay("刚才加载时出了点小问题，点下面重新加载就好啦，你的衣服都还在本机。");
+});
+setTimeout(function(){
+ if(window.__appReady)return;
+ var sp=document.getElementById("splash");if(sp){sp.classList.add("done");sp.style.pointerEvents="none"}
+ showOverlay("小衣橱加载中…网络有点慢，再等一下下；一直不动就点下面重新加载。");
+},3000);
+/* 不用 service worker 缓存旧版：万一以前注册过，注销并清掉它的缓存 */
+try{
+ if("serviceWorker" in navigator&&navigator.serviceWorker.getRegistrations){
+  navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.unregister()}catch(e){}})}).catch(function(){});
+ }
+ if(window.caches&&caches.keys){
+  caches.keys().then(function(ks){ks.forEach(function(k){try{caches.delete(k)}catch(e){}})}).catch(function(){});
+ }
+}catch(e){}
+})();
+</script>
 <link rel="icon" id="favicon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
 <link rel="apple-touch-icon" id="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <script>
@@ -571,7 +647,12 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 @media (max-width:380px){.icon-grid{gap:7px}.icon-opt img{width:50px;height:50px}.icon-opt{font-size:11px;min-height:96px}}
 </style>
 </head>
-<body>
+<body style="background:#f9c9da;margin:0">
+<div id="boot" style="position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px">
+<div class="boot-name" style="font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em">小衣橱</div>
+<div class="boot-sub" style="font-size:14px;font-weight:700;color:#c94f78">小衣橱加载中…</div>
+<div class="boot-hint" style="font-size:12.5px;color:#d16a8f">马上就好，轻点一下有竖琴 ♪</div>
+</div>
 <div id="phone">
 <header id="appbar"></header>
 <main id="app"></main>
@@ -762,8 +843,8 @@ function firstGesture(e){
  if(isToggle){openingPlayed=true;return}
  if(openingPlayed||!soundOn)return;
  openingPlayed=true;
- if(splashVisible()){
-  /* 轻点开屏：立刻解锁并播梦幻竖琴，同时开屏马上消失进主页，不等重播、不延长 */
+ if(splashVisible()||window.__standalone){
+  /* 轻点开屏（桌面模式开屏已跳过、首次触摸同样播）：立刻解锁并播梦幻竖琴，同时进主页 */
   suppressPopUntil=Date.now()+500;
   playSound("openingSync");
   if(typeof finishSplash==="function")finishSplash();
@@ -825,13 +906,18 @@ function seedState(){return {
  cold:0,photoSeedV:2
 }}
 var state;
+var __rawState=null;
+function backupCorruptState(){try{if(__rawState)localStorage.setItem(LS_KEY+"_backup",__rawState)}catch(e){}}
 try{
- var raw=localStorage.getItem(LS_KEY);
- if(raw){state=JSON.parse(raw)}
+ __rawState=localStorage.getItem(LS_KEY);
+ if(__rawState){
+  state=JSON.parse(__rawState);
+  if(!state||typeof state!=="object"||Array.isArray(state)||!Array.isArray(state.items))throw new Error("bad-state");
+ }
  else if(window.__SEED__){state=window.__SEED__}
  else{state=seedState()}
-}catch(e){state=window.__SEED__||seedState()}
-state=sanitizeState(state);
+}catch(e){backupCorruptState();state=seedState()}
+try{state=sanitizeState(state)}catch(e){backupCorruptState();state=seedState()}
 
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v))?v:""}
 function safeId(v){return (typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v))?v:uid()}
@@ -881,7 +967,7 @@ if(state.photoSeedV!==2){
 }
 function save(){
  try{localStorage.setItem(LS_KEY,JSON.stringify(state))}
- catch(e){toast("本机存储快满啦，先导出备份再删几张大图 🧸")}
+ catch(e){try{toast("本机存储快满啦，先导出备份再删几张大图 🧸")}catch(_){}}
 }
 save();
 function $(s,r){return (r||document).querySelector(s)}
@@ -2914,6 +3000,14 @@ function downloadSelf(){
  var sp=clone.querySelector("#splash");if(sp){sp.classList.remove("done");sp.classList.remove("replay");sp.removeAttribute("style");
   var sk=sp.querySelector(".splash-skip");if(sk)sk.textContent="轻点进入 ♪"}
  var tst=clone.querySelector("#toast");if(tst){tst.className="";tst.textContent=""}
+ clone.classList.remove("standalone");clone.removeAttribute("style");
+ var be=clone.querySelector("#boot-error");if(be)be.remove();
+ if(!clone.querySelector("#boot")){
+  var boot=document.createElement("div");boot.id="boot";
+  boot.setAttribute("style","position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f9c9da;background-image:radial-gradient(#fff 13px,transparent 14px);background-size:74px 74px;color:#b23a5e;text-align:center;padding:24px");
+  boot.innerHTML='<div style="font-size:30px;font-weight:800;letter-spacing:.22em;text-indent:.22em">小衣橱</div><div style="font-size:14px;font-weight:700;color:#c94f78">小衣橱加载中\u2026</div>';
+  var cb=clone.querySelector("body");if(cb)cb.insertBefore(boot,cb.firstChild);
+ }
  var fxr=clone.querySelector("#fx-root");if(fxr)fxr.innerHTML="";
  clone.querySelectorAll(".fx-ripple,.fx-mini").forEach(function(n){n.remove()});
  var seed=document.createElement("script");
@@ -3796,7 +3890,8 @@ if(splashEl){
  splashEl.addEventListener("touchstart",finishSplash,{passive:true});
  splashEl.addEventListener("click",finishSplash);
 }
-splashTimer=setTimeout(finishSplash,reducedMotion?150:3000);
+splashTimer=setTimeout(finishSplash,(reducedMotion||window.__standalone)?60:3000);
+if(window.__markAppReady)window.__markAppReady();
 </script>
 </body>
 </html>
