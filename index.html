@@ -46,6 +46,13 @@ var t0=Date.now(),DEADLINE=t0+2900,splashTap=false;
 function kill(id){var el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el);return !!el}
 function killOverlays(){kill("boot");kill("boot-error")}
 function killSplash(){return kill("splash")}
+/* 轻点等待状态：主脚本把竖琴排好/播出前，保险丝绝不抢先 remove；
+   只有等到 __splashHoldUntil 这个明确超时点，才兜底删掉，绝不卡住 */
+function killSplashWhenAllowed(){
+ var hold=window.__splashHoldUntil||0;
+ if(Date.now()<hold){setTimeout(killSplashWhenAllowed,hold-Date.now()+60);return}
+ killSplash();
+}
 window.__bootOverlay=function(){killOverlays()};/* 旧接口保留：只清覆盖层，永不新建 */
 window.__markAppReady=function(){
  window.__appReady=true;killOverlays();
@@ -53,13 +60,20 @@ window.__markAppReady=function(){
 /* 任何错误都只清覆盖层进主页，绝不弹全屏提示挡人 */
 window.addEventListener("error",function(e){
  if(e&&e.target&&e.target!==window&&e.target!==document)return;
- killOverlays();killSplash();
+ killOverlays();killSplashWhenAllowed();
 },true);
 window.addEventListener("unhandledrejection",function(){killOverlays()});
 /* 轻点开屏任意处立即进主页；这次点击只用来进主页，不误触主页按钮，竖琴由主脚本同步播 */
-document.addEventListener("pointerdown",function(){
- if(document.getElementById("splash")){splashTap=true;window.__splashTapped=true;killSplash()}
-},true);
+var tapAt=0;
+function splashTapHandler(){
+ if(document.getElementById("splash")&&!splashTap){splashTap=true;window.__splashTapped=true;tapAt=Date.now();
+  /* 先不 remove：进入轻点等待状态，等主脚本在同一次手势里解锁音频、排好竖琴再进主页；
+     主脚本万一挂了，明确超时（轻点后2.8秒）才由这里兜底删掉，绝不卡住、也绝不抢先吞声音 */
+  window.__splashHoldUntil=tapAt+2800;
+  setTimeout(killSplashWhenAllowed,2850)}
+}
+document.addEventListener("touchstart",splashTapHandler,{capture:true,passive:true});
+document.addEventListener("pointerdown",splashTapHandler,true);
 document.addEventListener("click",function(e){
  if(!splashTap)return;splashTap=false;
  e.stopPropagation();e.preventDefault();
@@ -70,10 +84,10 @@ var ticks=0;
 var iv=setInterval(function(){
  ticks++;killOverlays();
  var sp=document.getElementById("splash");
- if(sp&&Date.now()>=DEADLINE)killSplash();
+ if(sp&&Date.now()>=DEADLINE)killSplashWhenAllowed();
  if((document.readyState!=="loading"&&!document.getElementById("splash"))||ticks>60)clearInterval(iv);
 },200);
-setTimeout(function(){killOverlays();killSplash()},3000);
+setTimeout(function(){killOverlays();killSplashWhenAllowed()},3000);
 /* 不用 service worker 缓存旧版：万一以前注册过，注销并清掉它的缓存 */
 try{
  if("serviceWorker" in navigator&&navigator.serviceWorker.getRegistrations){
@@ -719,10 +733,15 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(232,106,146,.1
 </svg>
 <div class="splash-name">小衣橱</div>
 <div class="splash-sub">WARDROBE</div>
-<div class="splash-skip">轻点进入 ♪</div>
+<div class="splash-skip">轻点一下，松手听竖琴进主页 ♪</div>
 </div>
-<script>/* 开屏保险丝：不依赖主脚本，2.7秒把开屏节点 remove 掉（动画约2.5秒+淡出）；轻点任意处由上方保险丝立即跳过 */
-(function(){function go(){var sp=document.getElementById("splash");if(sp&&sp.parentNode)sp.parentNode.removeChild(sp)}
+<script>/* 开屏保险丝：不依赖主脚本，2.7秒把开屏节点 remove 掉（动画约2.5秒+淡出）；
+   但轻点后进入等待状态时绝不抢先删——等音频 resume、竖琴排好由主脚本进主页，
+   这里只在明确超时（__splashHoldUntil）后才兜底 remove */
+(function(){function go(){
+ var hold=window.__splashHoldUntil||0;
+ if(Date.now()<hold){setTimeout(go,hold-Date.now()+60);return}
+ var sp=document.getElementById("splash");if(sp&&sp.parentNode)sp.parentNode.removeChild(sp)}
 setTimeout(go,2700);
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 document.addEventListener("dblclick",function(e){e.preventDefault()});})();</script>
@@ -738,12 +757,13 @@ var LS_KEY="xiaoyichu_local_v1";
 /* ---------- 梦幻竖琴音效：WebAudio 本地合成，无音频文件、无外网 ----------
    她选的试听第1种「梦幻竖琴滑音」：柔和正弦 + 少量二倍泛音 + 长衰减 + 轻回声，
    全套都是竖琴拨弦/小滑音，没有单音叮声、不尖锐。 */
-var SOUND_KEY="xiaoyichu_sound_v1";
+var SOUND_KEY="xiaoyichu_sound_v3";/* 换新键：以前误触关掉/旧版存下的静音记录作废，这版默认开着，试听一按就响 */
 var soundOn=true;
-try{var _sv=localStorage.getItem(SOUND_KEY);if(_sv!==null)soundOn=_sv!=="0";else if(window.__SOUND__!==undefined)soundOn=!!window.__SOUND__}catch(e){if(window.__SOUND__!==undefined)soundOn=!!window.__SOUND__}
+try{var _sv=localStorage.getItem(SOUND_KEY);if(_sv!==null)soundOn=_sv!=="0"}catch(e){}/* 旧版/下载文件里存的静音状态一律不带过来，这版默认开 */
 /* 下载的本地文件会带上选好的桌面图标样式（window.__ICON__） */
 try{if(window.__applyIcon&&window.__ICON__&&!localStorage.getItem("xiaoyichu_icon_v1"))window.__applyIcon(window.__ICON__,false)}catch(e){if(window.__applyIcon&&window.__ICON__)window.__applyIcon(window.__ICON__,false)}
 var audioCtx=null,audioMaster=null,audioUnlocked=false,openingPlayed=false,suppressPopUntil=0,lastSndAt={},splashReplayAt=0;
+var pendingSounds=[],mediaUnlocked=false,audioActivated=false,lastTapSeqAt=0;
 function createAudio(){
  if(audioCtx)return audioCtx;
  try{
@@ -752,10 +772,10 @@ function createAudio(){
   /* 竖琴链：总音量适中 → 低通抹掉尖锐高频（保留一丝二倍泛音的亮度）
      → 轻压缩压住峰值；另分一路轻回声（约0.17秒、反馈很低、回声再过低通变暗），
      像在小房间里拨竖琴，梦幻但不糊。节点都是本地实时处理，不增加可感延迟 */
-  audioMaster=audioCtx.createGain();audioMaster.gain.value=.55;
+  audioMaster=audioCtx.createGain();audioMaster.gain.value=1;/* 音量拉满：以前太小，真机几乎听不见 */
   var soft=audioCtx.createBiquadFilter();soft.type="lowpass";soft.frequency.value=4200;soft.Q.value=.3;
   var comp=audioCtx.createDynamicsCompressor();
-  comp.threshold.value=-24;comp.knee.value=24;comp.ratio.value=4;comp.attack.value=.01;comp.release.value=.25;
+  comp.threshold.value=-12;comp.knee.value=24;comp.ratio.value=2;/* 压缩放轻，别把竖琴压没 */comp.attack.value=.01;comp.release.value=.25;
   audioMaster.connect(soft);soft.connect(comp);comp.connect(audioCtx.destination);
   try{
    var echo=audioCtx.createDelay(1);echo.delayTime.value=.17;
@@ -768,21 +788,53 @@ function createAudio(){
  }catch(e){audioCtx=null;audioMaster=null}
  return audioCtx;
 }
-/* 音频上下文等第一次轻点再建，启动零占用，微信里打开更稳 */
+/* iOS/微信铁律：AudioContext 必须在手指按下（touchstart/pointerdown）的同步代码里创建并 resume，
+   提前在页面加载时建好会被系统锁死、怎么点都没声。所以这里只在手势里调用。 */
+function unlockSilentSwitch(){
+ /* iOS 静音键会闷掉 WebAudio；先播一小段无声的 <audio> 把音频会话切到播放模式，竖琴就不怕静音键了 */
+ if(mediaUnlocked)return;mediaUnlocked=true;
+ try{
+  var sr=8000,n=Math.floor(sr*.12),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  function ws(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+  ws(0,"RIFF");v.setUint32(4,36+n*2,true);ws(8,"WAVEfmt ");v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,"data");v.setUint32(40,n*2,true);
+  var a=new Audio(URL.createObjectURL(new Blob([buf],{type:"audio/wav"})));
+  a.volume=.01;var pr=a.play();if(pr&&pr.catch)pr.catch(function(){mediaUnlocked=false});
+ }catch(e){mediaUnlocked=false}
+}
+function flushPendingSounds(){
+ /* 微信/iOS 只认手指抬起（touchend/click）那一下放行声音：按下时先解锁+排队，
+    没放行前绝不排音——以前按下就排，琴弦在系统放行前就响完了，听到的就是没声 */
+ if(!audioActivated||!audioCtx||audioCtx.state!=="running"||!pendingSounds.length)return;
+ var q=pendingSounds;pendingSounds=[];var now=Date.now();
+ for(var i=0;i<q.length;i++){
+  var limit=(q[i].name==="openingSync"||q[i].name==="test")?8000:4000;
+  if(now-q[i].at<limit){scheduleSound(q[i].name);if(q[i].cb)q[i].cb()}
+ }
+}
 function ensureAudio(){
  var ctx=createAudio();if(!ctx)return null;
- if(ctx.state!=="running"){try{var pr=ctx.resume();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}
+ unlockSilentSwitch();
+ if(ctx.state==="running"){flushPendingSounds()}
+ else{
+  try{
+   var pr=ctx.resume();
+   if(pr&&pr.then)pr.then(function(){flushPendingSounds()}).catch(function(){});
+  }catch(e){}
+ }
  if(!audioUnlocked){
   audioUnlocked=true;
   try{
    var b=ctx.createBuffer(1,1,22050),src=ctx.createBufferSource();
    src.buffer=b;src.connect(ctx.destination);src.start(0);
   }catch(e){}
+  try{ctx.onstatechange=function(){if(ctx.state==="running")flushPendingSounds()}}catch(e){}
  }
  return ctx;
 }
 function tone(freq,delay,dur,vol,type,glideTo){
- var ctx=ensureAudio();if(!ctx||!audioMaster)return;
+ var ctx=audioCtx;if(!ctx||!audioMaster)return;
  var t=ctx.currentTime+(delay||0);
  var o=ctx.createOscillator(),g=ctx.createGain();
  o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
@@ -796,27 +848,36 @@ function tone(freq,delay,dur,vol,type,glideTo){
 }
 function harp(freq,delay,vol,dur){
  /* 一根竖琴弦：柔和正弦基音 + 少量二倍泛音（衰减更快），长衰减、圆润不尖 */
- vol=vol||.045;dur=dur||1.4;
+ vol=Math.min(.28,(vol||.045)*3.8);dur=dur||1.4;/* 每根弦音量放大近4倍，真机明显听得见 */
  tone(freq,delay,dur,vol,"sine");
- tone(freq*2,delay,dur*.45,vol*.16,"sine");
+ tone(freq*2,delay,dur*.45,vol*.28,"sine");
 }
 function gliss(notes,delay,step,vol,dur){
  /* 竖琴滑音：几根弦依次拨过，音量微微渐强，像手指滑过琴弦 */
  for(var i=0;i<notes.length;i++)harp(notes[i],(delay||0)+i*(step||.09),(vol||.04)*(.82+i*.07),dur||1.6);
 }
 
-function playSound(name){
+function playSound(name,cb){
  if(!soundOn)return;
  var now=Date.now(),gap={pop:50,popHi:50,tab:80,tick:100,land:60,pick:120}[name]||0;
  if(gap&&lastSndAt[name]&&now-lastSndAt[name]<gap)return;
  lastSndAt[name]=now;
+ /* 还没解锁就先排队并尝试 resume，resume 成功那一刻再排音，绝不在 suspended 时排了个寂寞 */
+ if(!audioCtx||audioCtx.state!=="running"||!audioActivated){
+  pendingSounds.push({name:name,at:now,cb:cb});
+  if(pendingSounds.length>6)pendingSounds=pendingSounds.slice(-6);
+  ensureAudio();return;
+ }
+ scheduleSound(name);if(cb)cb();
+}
+function scheduleSound(name){
  if(name==="opening"||name==="openingSync"){
   /* 梦幻竖琴滑音（她选的试听配方），落点与开篇动画同表同步（约2.5秒）：
      先一串上行滑音 392→1568 陪波点和衣橱弹出，
      随后旋律 784（柜门打开0.80s）→988（裙子浮现1.10s）→880（蝴蝶结1.65s）
      →1175（标题出现1.80s），副标题时再轻轻滑一小串收尾；
      轻点跳过时整段立刻从头响，陪着进主页 */
-  gliss([392,494,587,784,988,1175,1568],.02,.08,.04,1.9);
+  gliss([392,494,587,784,988,1175,1568],.02,.08,.052,1.9);
   harp(784,.85,.05,1.9);harp(988,1.15,.05,1.9);
   harp(880,1.65,.046,1.9);harp(1175,1.9,.048,2.1);
   gliss([988,1175,1568],2.15,.08,.028,1.8);
@@ -835,6 +896,7 @@ function playSound(name){
  else if(name==="on"){gliss([587,784,988,1175],0,.07,.044,1.6)}
  else if(name==="off"){gliss([880,659,494],0,.08,.038,1.4)}
  else if(name==="warn"){harp(587,0,.036,1.1);harp(494,.16,.034,1.2)} /* 提醒：两根弦轻轻落下 */
+ else if(name==="test"){gliss([523,659,784,988,1175,1568],0,.09,.068,2);harp(1319,.7,.066,2.2)} /* 试听：一整串梦幻竖琴 */
 }
 function setSoundOn(on){
  openingPlayed=true;
@@ -842,7 +904,7 @@ function setSoundOn(on){
   soundOn=true;try{localStorage.setItem(SOUND_KEY,"1")}catch(e){}
   ensureAudio();playSound("on");
  }else{
-  playSound("off");
+  pendingSounds=[];playSound("off");
   soundOn=false;try{localStorage.setItem(SOUND_KEY,"0")}catch(e){}
  }
 }
@@ -854,36 +916,78 @@ function restartSplashAnim(){
  var sp=document.querySelector("#splash");if(!sp)return;
  sp.classList.add("replay");void sp.offsetWidth;sp.classList.remove("replay");
  var hint=sp.querySelector(".splash-skip");
- if(hint)hint.textContent="轻点进入 ♪";
+ if(hint)hint.textContent="轻点一下，松手听竖琴进主页 ♪";
+}
+function markAudioActivated(e){
+ /* 微信/iOS 真正放行声音的是手指抬起：touchend/click；鼠标/键盘按下即放行 */
+ if(e.type==="touchend"||e.type==="click"||e.type==="keydown")audioActivated=true;
+ else if((e.type==="pointerdown"||e.type==="pointerup")&&e.pointerType&&e.pointerType!=="touch")audioActivated=true;
 }
 function firstGesture(e){
- var t=e.target;
- var isToggle=!!(t&&t.closest&&t.closest('[data-act="sound-toggle"]'));
- if(soundOn||isToggle)ensureAudio();/* 每次按下立即 resume，防系统挂起后没声 */
+ var now=Date.now(),t=e.target;
+ var isToggle=!!(t&&t.closest&&t.closest('[data-act="sound-toggle"],[data-act="sound-test"]'));
+ markAudioActivated(e);
+ /* 捕获阶段同步解锁：手指一按下（touchstart/pointerdown）就在这次手势里建 AudioContext 并 resume，
+    抬起（touchend/click）再同步 resume 一次并放行排队的竖琴——全程不靠定时器猜 */
+ if(soundOn||isToggle)ensureAudio();
+ if(audioActivated)flushPendingSounds();
  if(isToggle){openingPlayed=true;return}
- if(openingPlayed||!soundOn)return;
+ if(e.type==="touchend"||e.type==="pointerup"||e.type==="click"){
+  /* 同一次轻点的收尾事件：只放行声音，绝不关开屏、绝不重复排音
+     （以前这里会把开屏直接关掉，竖琴还没放行就被吞了，就是没声的元凶） */
+  if(now-lastTapSeqAt<900||openingPlayed||!splashVisible())return;
+ }
+ if(e.type==="pointerdown"||e.type==="touchstart"){
+  /* 一次轻点会连发 pointerdown+touchstart：去重，只处理第一下，第二下只做上面的同步解锁 */
+  if(now-lastTapSeqAt<700){lastTapSeqAt=now;return}
+  lastTapSeqAt=now;
+ }
+ if(openingPlayed||!soundOn){
+  /* 音效关着/开篇已响过时再轻点开屏，立刻进主页，不等保险丝兜底 */
+  if(splashVisible()&&typeof finishSplash==="function")finishSplash(true);
+  return;
+ }
  openingPlayed=true;
  if(splashVisible()||window.__splashTapped){
-  /* 轻点开屏任意处：立刻解锁并播梦幻竖琴，同时跳过进主页（节点可能已被保险丝先 remove，靠标记认） */
-  suppressPopUntil=Date.now()+500;
-  playSound("openingSync");
-  if(typeof finishSplash==="function")finishSplash();
+  /* 轻点开屏：进入等待状态，先把竖琴排好、等抬手放行响出来，再淡出进主页；
+     保险丝尊重这个等待，只有明确超时（2.8秒）才兜底 remove */
+  window.__splashHoldUntil=now+2800;
+  suppressPopUntil=now+1200;
+  var sp=document.querySelector("#splash");
+  if(sp){sp.style.animation="none";sp.style.opacity="1";sp.style.visibility="visible"}
+  var hint=sp&&sp.querySelector(".splash-skip");
+  if(hint)hint.textContent="松手听竖琴进主页 ♪";
+  var entered=false;
+  function enterHome(){
+   if(entered)return;entered=true;
+   window.__splashHoldUntil=0;
+   var s2=document.querySelector("#splash");
+   if(s2){s2.style.opacity="";s2.classList.add("done")}
+   setTimeout(function(){if(typeof finishSplash==="function")finishSplash(true)},420);
+  }
+  playSound("openingSync",function(){setTimeout(enterHome,380)});
+  setTimeout(enterHome,2200);/* 解锁实在失败也别把人卡在开屏：明确超时进主页 */
  }
  /* 开屏已自动结束才首次触摸：不补播整段，这次点击的竖琴小滑音照常响 */
 }
-document.addEventListener("pointerdown",firstGesture,true);
+/* 捕获阶段直接绑：touchstart 同步 ensureAudio+排队，pointerdown 与它去重，
+   touchend/click 同步放行——微信、Safari、桌面都走同一条路 */
 document.addEventListener("touchstart",firstGesture,{capture:true,passive:true});
-document.addEventListener("keydown",firstGesture,true);
+document.addEventListener("pointerdown",firstGesture,true);
+document.addEventListener("touchend",firstGesture,{capture:true,passive:true});
+document.addEventListener("pointerup",firstGesture,true);
 document.addEventListener("click",firstGesture,true);
+document.addEventListener("keydown",firstGesture,true);
 function tryAutoplayOpening(){
  if(!soundOn||openingPlayed)return;
- var ctx=createAudio();if(!ctx)return;
+ if(!audioCtx)return;/* 绝不在没手势时建 AudioContext，iOS/微信会把它锁死；等第一次轻点再建 */
+ var ctx=audioCtx;
  /* 浏览器允许自动播放就与动画同步响；不允许则等首次轻点重播，不硬等 */
  if(ctx.state==="running"&&splashVisible()){
   openingPlayed=true;suppressPopUntil=Date.now()+400;
   playSound("openingSync");
   var hint=document.querySelector("#splash .splash-skip");
-  if(hint)hint.textContent="轻点进入 ♪";
+  if(hint)hint.textContent="轻点一下，松手听竖琴进主页 ♪";
  }
 }
 
@@ -2314,8 +2418,10 @@ function viewMine(){
   +'<button class="mrow" data-act="home-screen"><span class="mi" style="background:#fde7ef">📱</span>'
   +'<span class="mt">桌面图标 · 怎么改<div class="ms">选图标样式，删旧图标重新添加到主屏幕</div></span><span class="chev">'+icon("chev")+'</span></button>'
   +'<button class="mrow" data-act="sound-toggle" aria-pressed="'+soundOn+'"><span class="mi" style="background:#fde7ef">'+(soundOn?"🔔":"🔕")+'</span>'
-  +'<span class="mt">可爱音效<div class="ms">'+(soundOn?"开着：点开屏进入、点击、保存都有梦幻竖琴声；听不到检查手机静音键":"关着：点这里打开梦幻竖琴音效")+'</div></span>'
+  +'<span class="mt">可爱音效<div class="ms">'+(soundOn?"开着：点开屏、按钮、保存都有梦幻竖琴声；没声点下面「试听竖琴」验一下":"关着：点这里打开梦幻竖琴音效")+'</div></span>'
   +'<span class="switch'+(soundOn?" on":"")+'" aria-hidden="true"><i></i></span></button>'
+  +'<button class="mrow" data-act="sound-test"><span class="mi" style="background:#fdf0dc">🎵</span>'
+  +'<span class="mt">试听竖琴<div class="ms">点这里立刻响一串梦幻竖琴，验一下有没有声；没听到就关掉手机静音键、调大音量再点</div></span><span class="chev">'+icon("chev")+'</span></button>'
   +'</div>'
   +'<div class="note">小提示：按住衣服左上角的 ⋮⋮ 立刻就能拖，或长按衣服再拖，自己排位置，松手自动保存、刷新不丢；长按不动再松手，会弹出操作菜单（查看、编辑、加入搭配、删除）。电脑上按住鼠标拖也可以。</div>';
 }
@@ -3363,7 +3469,7 @@ function downloadSelf(){
  var ab=clone.querySelector("#appbar");if(ab)ab.innerHTML="";
  var tb=clone.querySelector("#tabs");if(tb)tb.innerHTML="";
  var sp=clone.querySelector("#splash");if(sp){sp.classList.remove("done");sp.classList.remove("replay");sp.removeAttribute("style");
-  var sk=sp.querySelector(".splash-skip");if(sk)sk.textContent="轻点进入 ♪"}
+  var sk=sp.querySelector(".splash-skip");if(sk)sk.textContent="轻点一下，松手听竖琴进主页 ♪"}
  var tst=clone.querySelector("#toast");if(tst){tst.className="";tst.textContent=""}
  clone.classList.remove("standalone");clone.removeAttribute("style");
  var be=clone.querySelector("#boot-error");if(be)be.remove();
@@ -3390,6 +3496,7 @@ document.addEventListener("click",function(e){
  if(["chip-pick","toggle-piece","res-pick","pack-toggle","cold","filter-cat","seg","cal-day"].indexOf(act)>=0)
    fxPop(e.clientX,e.clientY,act==="pack-toggle"||act==="toggle-piece"||act==="res-pick");
  if(act==="sound-toggle"){setSoundOn(!soundOn);render();toast(soundOn?"音效打开啦 ♪":"音效关掉啦，安安静静 🧸")}
+ else if(act==="sound-test"){soundOn=true;try{localStorage.setItem(SOUND_KEY,"1")}catch(e){}openingPlayed=true;ensureAudio();playSound("test");toast("竖琴响啦 ♪ 没听到就关静音键、调大音量再点一次")}
  else if(act==="tab")goTab(el.getAttribute("data-v"));
  else if(act==="sub")openSub(el.getAttribute("data-v"));
  else if(act==="back")goBack();
@@ -4235,17 +4342,22 @@ document.addEventListener("pointerdown",function(e){
  document.addEventListener("pointerup",up);
 });
 /* ---------- 全局波点涟漪：所有按钮/卡片/菜单按下都有反馈 ---------- */
-document.addEventListener("pointerdown",function(e){
- lastPointer={x:e.clientX,y:e.clientY};
+var lastPopGestureAt=0;
+function popGesture(e){
+ var nowMs=Date.now();
+ if(nowMs-lastPopGestureAt<350)return;lastPopGestureAt=nowMs;/* touchstart 和 pointerdown 只响一次 */
+ var pt=(e.touches&&e.touches[0])||e;
+ lastPointer={x:pt.clientX,y:pt.clientY};
  var el=e.target.closest?e.target.closest("button,.item,.checkrow,select"):null;
  if(el&&!el.closest("#splash")&&!el.classList.contains("modal-bg")
-    &&el.getAttribute("data-act")!=="sound-toggle"&&Date.now()>suppressPopUntil){
+    &&el.getAttribute("data-act")!=="sound-toggle"&&el.getAttribute("data-act")!=="sound-test"&&Date.now()>suppressPopUntil){
    if(el.closest("#tabs"))playSound("tab");
    else if(el.tagName==="SELECT"||el.classList.contains("chip")||el.classList.contains("checkrow")||el.closest(".seg"))playSound("popHi");
    else playSound("pop");
  }else if(!el&&e.target.closest&&e.target.closest(".pastezone")&&Date.now()>suppressPopUntil){
    playSound("popHi");
  }
+ if(e.type!=="pointerdown")return;/* 涟漪特效只跟 pointerdown，声音双通道都响 */
  if(reducedMotion)return;
  if(!el||el.tagName==="SELECT"||el.closest("#splash")||el.classList.contains("modal-bg"))return;
  var r=el.getBoundingClientRect();
@@ -4262,7 +4374,9 @@ document.addEventListener("pointerdown",function(e){
    el.appendChild(m);
    (function(n){setTimeout(function(){n.remove()},640)})(m);
  }
-},{passive:true});
+}
+document.addEventListener("touchstart",popGesture,{passive:true});
+document.addEventListener("pointerdown",popGesture,{passive:true});
 /* ---------- 启动：主页先渲染好在开屏下面，开篇约2.5秒，轻点任意处跳过 ----------
    天气联网是异步的（6.5秒超时、失败用内置温度），永远不阻塞进主页；
    渲染/天气/音效各自隔离，任何一个出错主页都照常在。 */
@@ -4274,12 +4388,19 @@ try{render()}catch(e){
 }
 setTimeout(function(){try{var c=builtinCity(todayCity);if(c)refreshCityWeather(c,true)}catch(e){}},1400);
 var splashTimer,splashDone=false;
-function finishSplash(){
+function finishSplash(force){
+ var hold=window.__splashHoldUntil||0;
+ if(!force&&Date.now()<hold){
+  /* 轻点等待中：音频还没 resume/排音完，绝不抢先 remove；明确超时后再删 */
+  clearTimeout(splashTimer);
+  splashTimer=setTimeout(function(){finishSplash(false)},hold-Date.now()+60);
+  return;
+ }
  clearTimeout(splashTimer);
  var sp=$("#splash");if(sp&&sp.parentNode)sp.parentNode.removeChild(sp);
  if(!splashDone){splashDone=true;try{tabPop=true;renderChrome();tabPop=false}catch(e){}}
 }
-splashTimer=setTimeout(finishSplash,reducedMotion?60:2700);
+splashTimer=setTimeout(function(){finishSplash(false)},reducedMotion?60:2700);
 try{tryAutoplayOpening()}catch(e){}
 </script>
 </body>
