@@ -715,6 +715,17 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(232,106,146,.1
 .modal{max-height:92vh;max-height:92dvh}
 #viewer-stage{height:min(52vh,480px);height:min(52dvh,480px)}
 .refzoomimg{max-height:68vh;max-height:68dvh}
+
+/* ===== 电脑宽屏排版：只在 >=900px 生效，手机端样式一字不改 =====
+   拖动排序/拼搭画布都是百分比布局，宽屏下自动跟着变宽不溢出 */
+@media (min-width:900px){
+ #phone{max-width:1080px}
+ .screen{padding:22px 28px 28px}
+ .items{grid-template-columns:repeat(5,1fr);gap:14px}
+ .pairgrid{grid-template-columns:repeat(5,1fr);gap:12px}
+ .modal{max-width:640px}
+ #tabs{padding-left:18%;padding-right:18%}
+}
 </style>
 </head>
 <body style="background:#f9c9da;margin:0">
@@ -1273,12 +1284,15 @@ function seedState(){return {
 }}
 var state;
 var __rawState=null;
+var __hadLocalState=false,__localSavedAt=0,__bootLsFailed=false;
+try{__localSavedAt=parseInt(localStorage.getItem(LS_KEY+"_saved_at"),10)||0}catch(e){}
 function backupCorruptState(){try{if(__rawState)localStorage.setItem(LS_KEY+"_backup",__rawState)}catch(e){}}
 try{
  __rawState=localStorage.getItem(LS_KEY);
  if(__rawState){
   state=JSON.parse(__rawState);
   if(!state||typeof state!=="object"||Array.isArray(state)||!Array.isArray(state.items))throw new Error("bad-state");
+  __hadLocalState=true;
  }
  else if(window.__SEED__){state=window.__SEED__}
  else{state=seedState()}
@@ -1359,11 +1373,118 @@ if(!Array.isArray(state.outfits))state.outfits=[];
 if(!state.calendar||typeof state.calendar!=="object"||Array.isArray(state.calendar))state.calendar={};
 /* 瘦身迁移: 旧版存进本机的预置衣服大图换成压缩版, 打开和保存都快很多 */
 try{state.items.forEach(function(it){if(SEED_PHOTOS[it.id]&&it.img&&it.img.length>30000)it.img=SEED_PHOTOS[it.id]})}catch(e){}
+/* ---------- 存储层：localStorage 照旧 + IndexedDB 镜像（容量大得多） ----------
+   save() 保持同步接口：照旧写 localStorage 并记保存时刻标记，
+   再防抖约300ms 把 {savedAt,state} 镜像进 IndexedDB（库 xiaoyichu-db-v2）。
+   savedAt 只放 IDB 包装层和 localStorage 小标记，不进 state（sanitizeState 会丢未知字段）。
+   IDB 被拦/报错/超时就完全按旧版 localStorage 走，绝不白屏、绝不弹错。 */
+var __idbChecked=false,__bootPhase=true,__userSavedBeforeCheck=false,__idbUnavailable=false;
+var __idbDbPromise=null,__idbDeadline=0,__idbMirrorTimer=null,__idbPending=null,__lastStorageWarn=0;
+setTimeout(function(){__bootPhase=false},0);/* 首帧渲染（含自动搭配的内部 save）都算启动阶段 */
+function __warnStorageFull(){
+ var n=Date.now();if(n-__lastStorageWarn<10000)return;__lastStorageWarn=n;
+ try{toast("本机存储快满啦，先导出备份再删几张大图 🧸")}catch(e){}
+}
+function __idbOpen(){
+ if(__idbDbPromise)return __idbDbPromise;
+ __idbDeadline=Date.now()+1200;
+ __idbDbPromise=new Promise(function(resolve){
+  var done=false;
+  function fail(){if(done)return;done=true;__idbUnavailable=true;resolve(null)}
+  try{
+   if(!window.indexedDB){fail();return}
+   var req=indexedDB.open("xiaoyichu-db-v2",1);
+   req.onupgradeneeded=function(){try{req.result.createObjectStore("records")}catch(e){}};
+   req.onsuccess=function(){if(done)return;done=true;resolve(req.result)};
+   req.onerror=fail;req.onblocked=fail;
+   setTimeout(fail,1200);
+  }catch(e){fail()}
+ });
+ return __idbDbPromise;
+}
+function __idbGetState(){
+ return __idbOpen().then(function(db){
+  if(!db)return{status:"unavailable",rec:null};
+  return new Promise(function(resolve){
+   var done=false;function fin(v){if(!done){done=true;resolve(v)}}
+   try{
+    var rq=db.transaction("records","readonly").objectStore("records").get("state");
+    rq.onsuccess=function(){fin({status:"ok",rec:rq.result||null})};
+    rq.onerror=function(){__idbUnavailable=true;fin({status:"unavailable",rec:null})};
+    setTimeout(function(){fin({status:"unavailable",rec:null})},Math.max(0,__idbDeadline-Date.now()));
+   }catch(e){__idbUnavailable=true;fin({status:"unavailable",rec:null})}
+  });
+ }).catch(function(){return{status:"unavailable",rec:null}});
+}
+function __idbPutState(record){
+ return __idbOpen().then(function(db){
+  if(!db)return false;
+  return new Promise(function(resolve){
+   var done=false;function fin(v){if(!done){done=true;resolve(v)}}
+   try{
+    var tx=db.transaction("records","readwrite");
+    tx.objectStore("records").put(record,"state");
+    tx.oncomplete=function(){fin(true)};
+    tx.onerror=function(){fin(false)};
+    tx.onabort=function(){fin(false)};
+   }catch(e){fin(false)}
+  });
+ }).catch(function(){return false});
+}
+function __flushIdbMirror(){
+ if(!__idbPending)return;
+ if(!__idbChecked){__idbMirrorTimer=setTimeout(__flushIdbMirror,300);return}/* 检查完才镜像，免得盖掉 IDB 里更新的数据 */
+ var p=__idbPending;__idbPending=null;
+ __idbPutState(p.record).then(function(ok){if(!ok&&!p.lsOk)__warnStorageFull()});
+}
+function __scheduleIdbMirror(savedAt,lsOk){
+ var snap;try{snap=JSON.parse(JSON.stringify(state))}catch(e){snap=state}
+ __idbPending={record:{savedAt:savedAt,state:snap},lsOk:lsOk};
+ if(__idbMirrorTimer)clearTimeout(__idbMirrorTimer);
+ __idbMirrorTimer=setTimeout(__flushIdbMirror,300);
+}
+try{window.addEventListener("pagehide",function(){
+ if(__idbPending&&__idbChecked){var p=__idbPending;__idbPending=null;__idbPutState(p.record)}
+})}catch(e){}
 function save(){
- try{localStorage.setItem(LS_KEY,JSON.stringify(state))}
- catch(e){try{toast("本机存储快满啦，先导出备份再删几张大图 🧸")}catch(_){}}
+ var now=Date.now(),lsOk=true;
+ try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){lsOk=false}
+ if(__bootPhase&&!__idbChecked){
+  /* 启动自动保存：不刷保存标记、不镜像覆盖，免得种子/旧数据盖掉 IDB 里的新数据；
+     本机写失败也先记下，等 IDB 检查结果再决定要不要提示 */
+  if(!lsOk)__bootLsFailed=true;
+  return;
+ }
+ if(!__idbChecked)__userSavedBeforeCheck=true;/* 检查完成前用户手动改了，以用户新数据为准 */
+ if(lsOk){__localSavedAt=now;try{localStorage.setItem(LS_KEY+"_saved_at",String(now))}catch(e){}}
+ __scheduleIdbMirror(now,lsOk);/* localStorage 满但 IDB 成功不弹提示，两边都失败才弹 */
+}
+function __mirrorCurrentToIdb(){
+ var savedAt=__localSavedAt||Date.now();
+ if(!__localSavedAt){__localSavedAt=savedAt;try{localStorage.setItem(LS_KEY+"_saved_at",String(savedAt))}catch(e){}}
+ var snap;try{snap=JSON.parse(JSON.stringify(state))}catch(e){snap=state}
+ __idbPutState({savedAt:savedAt,state:snap});
+}
+function __idbBootCheck(){
+ __idbGetState().then(function(res){
+  __idbChecked=true;
+  if(__userSavedBeforeCheck)return;/* 用户新数据为准，待镜像的会自己刷进 IDB，不回滚 */
+  if(res.status!=="ok"){if(__bootLsFailed)__warnStorageFull();return}/* IDB 用不了：完全按旧版走 */
+  var rec=res.rec;
+  var recValid=rec&&typeof rec==="object"&&typeof rec.savedAt==="number"&&isFinite(rec.savedAt)
+   &&rec.state&&typeof rec.state==="object"&&Array.isArray(rec.state.items);
+  if(recValid&&(!__hadLocalState||rec.savedAt>__localSavedAt)){
+   try{state=sanitizeState(rec.state)}catch(e){__mirrorCurrentToIdb();return}
+   __hadLocalState=true;
+   save();/* 恢复的数据写回 localStorage + 标记 + IDB */
+   try{render()}catch(e){}
+   return;
+  }
+  __mirrorCurrentToIdb();/* IDB 为空完成迁移；本机更新则刷新 IDB 镜像 */
+ }).catch(function(){__idbChecked=true});
 }
 try{save()}catch(e){}
+try{__idbBootCheck()}catch(e){__idbChecked=true}
 function $(s,r){return (r||document).querySelector(s)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function itemById(id){return state.items.find(function(i){return i.id===id})}
@@ -3972,14 +4093,31 @@ function processImageFile(file,cb){
      var sm=sampleMainColor(pixels);
      guessRgb="rgb("+Math.round(sm.r)+","+Math.round(sm.g)+","+Math.round(sm.b)+")";
    }catch(e){analysis=fallbackAnalysis(guess,secondColor)}
-   var max=640,scale=Math.min(1,max/Math.max(img.width,img.height));
+   var max=720,scale=Math.min(1,max/Math.max(img.width,img.height));
    var c=document.createElement("canvas");
-   c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
-   var ctx=c.getContext("2d");
-   try{ctx.filter="saturate(1.12) contrast(1.05) brightness(1.03)"}catch(e){}
-   ctx.drawImage(img,0,0,c.width,c.height);
+   function drawTo(w,h){
+     c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));
+     var ctx=c.getContext("2d");
+     try{ctx.filter="saturate(1.12) contrast(1.05) brightness(1.03)"}catch(e){}
+     ctx.drawImage(img,0,0,c.width,c.height);
+   }
+   drawTo(img.width*scale,img.height*scale);
    URL.revokeObjectURL(url);
-   var data=c.toDataURL("image/webp",0.72);if(data.indexOf("data:image/webp")!==0)data=c.toDataURL("image/jpeg",0.78);cb(data,guess,guessRgb,secondColor,analysis||fallbackAnalysis(guess,secondColor));
+   /* 自适应压缩：webp 质量0.78起（保留透明通道），编码后超过约24万字符就逐步降质量（下限0.45），
+      还超就缩小画布再编码；浏览器不支持 webp 才 jpeg 兜底。主体色识别采样在上面，不受影响 */
+   var LIMIT=240000,q=0.78,useWebp=true;
+   var data=c.toDataURL("image/webp",q);
+   if(data.indexOf("data:image/webp")!==0){useWebp=false;data=c.toDataURL("image/jpeg",q)}
+   while(data.length>LIMIT&&q>0.45){
+     q=Math.max(0.45,Math.round((q-0.08)*100)/100);
+     data=c.toDataURL(useWebp?"image/webp":"image/jpeg",q);
+   }
+   var shrink=0;
+   while(data.length>LIMIT&&shrink<4&&c.width>160&&c.height>160){
+     shrink++;drawTo(c.width*0.8,c.height*0.8);
+     data=c.toDataURL(useWebp?"image/webp":"image/jpeg",q);
+   }
+   cb(data,guess,guessRgb,secondColor,analysis||fallbackAnalysis(guess,secondColor));
  };
  img.onerror=function(){toast("这张图读不出来，换一张试试 🧸")};
  img.src=url;
