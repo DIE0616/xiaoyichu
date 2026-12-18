@@ -6,7 +6,10 @@
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- 不要加 apple-mobile-web-app-status-bar-style：加了页面会钻到状态栏底下，
+     iOS 26 会在顶部盖一层 Liquid Glass 虚化渐变，把标题和按钮都糊掉（CSS 去不掉）。
+     不加则页面从状态栏下方开始、顶部完全清晰，状态栏由下面 theme-color 涂成粉色。
+     改完必须删掉旧桌面图标、用 Safari 重新添加到主屏幕才生效。 -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
