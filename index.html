@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -157,31 +157,31 @@ input,select,textarea{font-size:16px}
 #phone{max-width:540px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:var(--bg);
 background-image:radial-gradient(#f6c9d8 1.8px,transparent 2.2px),radial-gradient(#fff 1.6px,transparent 2px);background-size:32px 32px,32px 32px;background-position:0 0,16px 16px;
 box-shadow:0 0 44px rgba(160,60,95,.28);position:relative;overflow:hidden}
-#appbar{flex:none;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;
-background:rgba(255,247,250,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:30}
-#appbar .brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
-#appbar .brand .logo{width:36px;height:36px;flex:none;border-radius:11px;box-shadow:0 3px 9px rgba(201,79,120,.28)}
-#appbar .brand .t{font-size:19px;font-weight:800;color:var(--deep);letter-spacing:.04em;line-height:1.15}
-#appbar .brand .s{font-size:11px;color:var(--muted);letter-spacing:.14em}
-#appbar .pagetitle{flex:1;text-align:center;font-size:17px;font-weight:800;color:var(--ink);margin-right:44px}
+#appbar{flex:none;display:flex;align-items:center;gap:10px;padding:calc(7px + env(safe-area-inset-top,0px)) 16px 8px;
+background:#ffffff;background-image:none;border-bottom:1px solid var(--line);z-index:30;opacity:1;transform:none;filter:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+#appbar .brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0;opacity:1;transform:none;filter:none}
+#appbar .brand .logo{width:40px;height:40px;flex:none;border-radius:12px;box-shadow:none;filter:none;opacity:1;transform:none}
+#appbar .brand .t{font-size:20px;font-weight:700;color:#a52a4f;letter-spacing:0;line-height:1.2;text-shadow:none;filter:none;opacity:1;transform:none;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#appbar .brand .s{font-size:12px;font-weight:600;color:#8a4a5f;letter-spacing:0;line-height:1.25;text-shadow:none;filter:none;opacity:1;transform:none;-webkit-font-smoothing:antialiased}
+#appbar .pagetitle{flex:1;text-align:center;font-size:17px;font-weight:700;color:#4a2432;letter-spacing:0;margin-right:44px;text-shadow:none;filter:none;opacity:1;transform:none;-webkit-font-smoothing:antialiased}
 .iconbtn{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--deep);
-display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(201,79,120,.10);transition:transform .12s,background .12s}
+display:flex;align-items:center;justify-content:center;box-shadow:none;opacity:1;filter:none;transition:transform .12s,background .12s}
 .iconbtn svg{width:21px;height:21px}
 .iconbtn:active{transform:scale(.88);background:var(--soft)}
-.iconbtn.plus{background:var(--pink);border-color:var(--pink);color:#fff;box-shadow:0 5px 14px rgba(232,106,146,.42)}
+.iconbtn.plus{background:#e86a92;border-color:#e86a92;color:#fff;box-shadow:none}
 #app{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
 #app::-webkit-scrollbar{display:none}
-.screen{padding:14px 14px 28px}
+.screen{padding:14px 14px 18px}
 .screen>*:first-child{margin-top:0!important}
-#tabs{flex:none;display:flex;background:rgba(255,250,252,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-border-top:1px solid var(--line);padding:6px 6px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:30}
-#tabs button{flex:1;border:0;background:none;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;
-padding:5px 0 3px;border-radius:16px;min-height:52px;transition:transform .12s,color .15s}
-#tabs button svg{width:24px;height:24px}
+#tabs{flex:none;display:flex;background:#ffffff;background-image:none;opacity:1;transform:none;filter:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;
+border-top:1px solid var(--line);padding:3px 6px calc(6px + var(--bottom-padding,0px));z-index:30}
+#tabs button{flex:1;border:0;background:none;font-size:11.5px;line-height:1.2;color:#8a5a6c;display:flex;flex-direction:column;align-items:center;gap:1px;
+padding:3px 0 1px;border-radius:16px;min-height:46px;opacity:1;filter:none;text-shadow:none;transition:transform .12s,color .15s}
+#tabs button svg{width:23px;height:23px;filter:none}
 #tabs button:active{transform:scale(.9)}
-#tabs button.on{color:var(--deep);font-weight:800}
-#tabs button.on svg{filter:drop-shadow(0 3px 6px rgba(232,106,146,.45))}
-#tabs button .dot{width:5px;height:5px;border-radius:50%;background:transparent}
+#tabs button.on{color:#b23a5e;font-weight:700}
+#tabs button.on svg{filter:none}
+#tabs button .dot{width:4px;height:4px;border-radius:50%;background:transparent}
 #tabs button.on .dot{background:var(--pink)}
 /* ---- 页面切换动画 ---- */
 @keyframes scrRight{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
@@ -694,10 +694,10 @@ box-shadow:0 4px 11px rgba(232,106,146,.38)}
 .icon-steps b{color:var(--deep)}
 @media (max-width:380px){.icon-grid{gap:7px}.icon-opt img{width:50px;height:50px}.icon-opt{font-size:11px;min-height:96px}}
 /* ===== 轻量版: 去模糊/重阴影保顺滑, 开篇与互动动画保留 ===== */
-#appbar,#tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff7fa}
+#appbar,#tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#ffffff!important;background-image:none!important;opacity:1!important;transform:none!important;filter:none!important;box-shadow:none!important}
 #splash svg,#splash .sp-wardrobe,#tabs button.on svg{filter:none!important}
 #phone{box-shadow:none}
-.card,.item,.outfit-card,.stage,.preview-stage,.btn,.chip.on,.iconbtn,.delx,.draggrip,
+.card,.item,.outfit-card,.stage,.preview-stage,.btn,.chip.on,.delx,.draggrip,
 .pastezone,.refcard,.refmain,.pickitem.on,.icon-opt,.icon-now,.splash-skip,
 #splash .splash-skip,.switch i,.stage-empty,.fx-heart{text-shadow:none;box-shadow:0 2px 8px rgba(201,79,120,.08)!important}
 /* 动画保留但轻量：页面切换/卡片浮现/波点涟漪都用 transform+opacity，微信也顺 */
@@ -2724,10 +2724,10 @@ function icon(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 var TABS=[["home","home","首页"],["wardrobe","shirt","服装"],["canvas","sparkle","搭配"],["inspo","bulb","灵感"],["mine","user","我的"]];
 var SUB_TITLES={trip:"韩国旅行穿搭",reserve:"预留与重要日子",calendar:"穿搭日历",checkup:"衣柜体检",backup:"本地文件与备份"};
 var TAB_SUBS={home:"今天穿什么",wardrobe:"我的单品",canvas:"自己摆的拼搭画布",inspo:"搜索与流行",mine:"计划与备份"};
-var LOGO_SVG='<svg class="logo" viewBox="0 0 72 72" aria-hidden="true"><rect width="72" height="72" rx="18" fill="#f9c9da"/>'
+var LOGO_SVG='<svg class="logo" viewBox="0 0 72 72" shape-rendering="geometricPrecision" aria-hidden="true"><rect width="72" height="72" rx="18" fill="#f6b3c9"/>'
  +'<g fill="#fff"><circle cx="13" cy="14" r="5"/><circle cx="38" cy="9" r="4"/><circle cx="60" cy="16" r="5"/><circle cx="10" cy="40" r="4"/><circle cx="62" cy="44" r="4.5"/><circle cx="16" cy="62" r="4.5"/><circle cx="56" cy="62" r="4"/></g>'
- +'<rect x="22" y="17" width="28" height="40" rx="7" fill="#fff7ea" stroke="#b23a5e" stroke-width="3.4"/>'
- +'<path d="M30 27q6 4 12 0l-2 7 6 14q-10 4-20 0l6-14z" fill="#f7a8c4" stroke="#b23a5e" stroke-width="2.8" stroke-linejoin="round"/>'
+ +'<rect x="21" y="15" width="30" height="42" rx="7" fill="#fff7ea" stroke="#a52a4f" stroke-width="5"/>'
+ +'<path d="M30 26q6 4 12 0l-2 7 6 15q-10 4-20 0l6-15z" fill="#f28bb0" stroke="#a52a4f" stroke-width="4" stroke-linejoin="round"/>'
  +'<circle cx="36" cy="36" r="3" fill="#e86a92"/></svg>';
 var tabPop=false;
 function soundBtnHTML(){
