@@ -5857,7 +5857,7 @@ function tryonHTML(){
   +'<div class="bar"><button type="button" class="btn small ghost" data-try="ai-settings">⚙️ 生成网址</button>'
   +(T.aiResult?'<button type="button" class="btn small ghost" data-try="ai-del">删除上身图</button>':"")
   +'<input type="file" id="try-ai-input" accept="image/*" hidden></div>'
-  +(T.aiResult?'<div class="try-ai-result"><img src="'+escT(T.aiResult)+'" alt="AI生成的上身图"><div class="try-ai-sub">最近一张AI上身图，长按可保存。</div></div>':"")
+  +(T.aiResult?'<div class="try-ai-result"><img data-try="ai-view" style="cursor:zoom-in" src="'+escT(T.aiResult)+'" alt="AI生成的上身图"><div class="try-ai-sub">点图放大看，长按可保存。</div></div>':"")
   +'<h3>模特</h3><div class="chips">'
   +chip("model","real","真人",T.model==="real")+chip("model","cartoon","卡通",T.model==="cartoon")
   +chip("model","mine","我的照片",T.model==="mine")
@@ -6124,7 +6124,7 @@ function openAiSetupModal(){
  m.innerHTML='<div class="try-ai-sheet"><h3>🎨 AI生成上身图（app内直接出图）</h3>'
   +'<div class="try-ai-steps">第一次用先填一次你的生成后台网址（就是你 Cloudflare 里新建的 xiaoyichu-ai 那个 Worker 的 workers.dev 网址），填好以后点按钮直接在 app 里出图，每天免费约80张。<br><br>'
   +'还没建后台？照着部署说明在 Cloudflare 新建 Worker 就好，几分钟。注意不要动原来的 xiaoyichu-codes 核销后台。</div>'
-  +'<input id="try-ai-url" type="url" placeholder="https://xiaoyichu-ai.你的名字.workers.dev" '
+  +'<input id="try-ai-url" type="url" placeholder="https://ai.die0616.us.ci" '
   +'style="width:100%;box-sizing:border-box;border:1.5px solid var(--line,#f3c6d4);border-radius:14px;padding:11px;font-size:14px;margin:10px 0" value="'+escT(aiWorkerUrl())+'">'
   +'<div class="try-ai-actions"><button type="button" class="btn primary" id="try-ai-url-save">保存网址，开始生成</button>'
   +'<button type="button" class="btn" id="try-ai-export2">备用：导出去即梦/豆包</button>'
@@ -6135,8 +6135,8 @@ function openAiSetupModal(){
  m.querySelector("#try-ai-export2").addEventListener("click",function(){openAiModal()});
  m.querySelector("#try-ai-url-save").addEventListener("click",function(){
    var v=m.querySelector("#try-ai-url").value.trim().replace(/\/+$/,"");
-   if(!/^https:\/\/.+\.workers\.dev$/.test(v)){
-     if(typeof toast==="function")toast("网址要长这样：https://xiaoyichu-ai.xxx.workers.dev 🧸");return;
+   if(!/^https:\/\/.+\..+$/.test(v)){
+     if(typeof toast==="function")toast("网址要以 https:// 开头 🧸");return;
    }
    T.aiWorker=v;saveT();openAiGenModal();
  });
@@ -6210,6 +6210,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
    var el=e.target.closest?e.target.closest("[data-try]"):null;if(!el||el.disabled)return;
    var act=el.getAttribute("data-try"),v=el.getAttribute("data-v");
    if(act==="ai-open"){openAiGenModal();return}
+   if(act==="ai-view"){var m=document.createElement("div");m.className="try-ai-modal";m.innerHTML='<div class="try-ai-card"><img src="'+T.aiResult+'" style="width:100%;border-radius:16px"><div class="try-ai-actions"><button type="button" class="btn">关闭</button></div></div>';m.addEventListener("click",function(ev){if(ev.target===m||ev.target.tagName==="BUTTON")m.remove()});document.body.appendChild(m);return}
    if(act==="ai-export"){openAiModal();return}
    if(act==="ai-settings"){openAiSetupModal();return}
    if(act==="ai-upload"){var aiInp=document.getElementById("try-ai-input");if(aiInp)aiInp.click();return}
