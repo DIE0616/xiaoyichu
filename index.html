@@ -5853,6 +5853,7 @@ function tryonHTML(){
   +(wornIds.length?"":'<div class="try-hint">点下面衣服穿上 🧸</div>')
   +'</div></div><div class="try-right">'
   +'<button type="button" class="try-ai-btn" data-try="ai-open">🎨 AI生成上身图</button>'
+  +'<div class="chips">'+chip("aiq","fast","快速·约80张/天",(T.aiQ||"fast")==="fast")+chip("aiq","fine","精细·约7张/天",T.aiQ==="fine")+chip("aiq","best","最像·约2张/天",T.aiQ==="best")+'</div>'
   +'<div class="bar"><button type="button" class="btn small ghost" data-try="ai-settings">⚙️ 生成网址</button>'
   +(T.aiResult?'<button type="button" class="btn small ghost" data-try="ai-del">删除上身图</button>':"")
   +'<input type="file" id="try-ai-input" accept="image/*" hidden></div>'
@@ -6049,11 +6050,12 @@ function aiGenPrompt(list,imgCount){
  var hair=T.model==="mine"?"":(HAIR_LABEL[T.hair]||"");
  var makeup=T.model==="mine"?"":(MAKEUP_LABEL[T.makeup]||"");
  var refs=imgCount>2?"the clothing items shown in image 1 to image "+(imgCount-1):"the clothing items shown in image 1";
- return "Edit image 0: dress the woman in image 0 with "+refs+", replacing her original clothes completely. "
+ return "Virtual try-on photo editing. Take the exact garments from "+refs+" and put them on the woman in image 0, replacing her original clothes completely. "
   +"Garments to wear: "+parts+". "
+  +"CRITICAL: copy each garment exactly as shown in the reference images - same color, same pattern and stripes, same collar, same buttons, same length, same fabric texture, fully opaque solid fabric, never transparent, never see-through, do not redesign or invent different clothes. "
   +"Keep the same person, same face"+(hair?", "+hair+" hairstyle":"")+(makeup?", "+makeup:"")
   +", same standing pose, full body fully in frame, plain white background. "
-  +"Realistic fabric wrinkles and drape, clothes fitted naturally to her body, photorealistic virtual try-on photo, no text, no watermark, no collage, single person only.";
+  +"Realistic fabric wrinkles and drape, clothes fitted naturally to her body, photorealistic, no text, no watermark, no collage, single person only.";
 }
 function shrinkToB64(src,maxSide){
  return loadImgT(src).then(function(im){
@@ -6094,7 +6096,7 @@ function buildAiRequest(data){
  }
  return Promise.all([shrinkToB64(data.modelSrc,511),garmentPromise]).then(function(r){
    var images=[r[0]].concat(r[1]).filter(Boolean).slice(0,4);
-   return {images:images,prompt:aiGenPrompt(list,images.length),width:768,height:1024};
+   return {images:images,prompt:aiGenPrompt(list,images.length),width:768,height:1024,model:(T.aiQ==="best"?"@cf/black-forest-labs/flux-2-dev":(T.aiQ==="fine"?"@cf/black-forest-labs/flux-2-klein-9b":"@cf/black-forest-labs/flux-2-klein-4b"))};
  });
 }
 function aiErrorText(err,status){
@@ -6215,6 +6217,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
    if(act==="model"){if(v==="mine"&&!T.myPhoto){var i2=document.getElementById("try-photo-input");if(i2)i2.click();return}T.model=v}
    else if(act==="hair"){if(T.model==="mine")return;T.hair=v}
    else if(act==="makeup"){T.makeup=v}
+   else if(act==="aiq"){T.aiQ=v}
    else if(act==="fit"){fitAll();if(typeof toast==="function")toast("贴合身体啦 ✨")}
    else if(act==="clear"){T.worn={};T.sel=""}
    else if(act==="preview"){T.sel=""}
